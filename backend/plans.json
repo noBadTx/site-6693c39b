@@ -1,0 +1,5 @@
+{
+ "free":{"name":"Free","monthly_minutes":120,"recording_minutes":30,"batch_limit":1,"grouped_export":false,"monthly":0,"annual":0},
+ "interview":{"name":"Interview","monthly_minutes":600,"recording_minutes":90,"batch_limit":5,"grouped_export":false,"monthly":10,"annual":100,"intro_monthly":8},
+ "studio":{"name":"Studio","monthly_minutes":2400,"recording_minutes":240,"batch_limit":20,"grouped_export":true,"monthly":20,"annual":200}
+}

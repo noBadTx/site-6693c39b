@@ -1,3 +1,4 @@
+import {entitlementRoute} from './entitlements.mjs';
 import {auth} from "./auth.mjs";
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(error,status)=>json({error},status);
@@ -5,9 +6,8 @@ export async function api(req,env,url){
  const p=url.pathname,m=req.method;
  if(m==='POST' && req.headers.get('Origin') && req.headers.get('Origin')!==url.origin)return fail('invalid_origin',403);
  if(p.startsWith('/api/auth/'))return auth(req,env,url);
+ if(['/api/pay/plan','/api/pay/manage','/api/usage','/api/usage/reserve','/api/usage/settle','/api/usage/bundle'].includes(p))return entitlementRoute(req,env,url);
  if(p.startsWith('/api/pay/'))return fail('payments_not_connected',503);
- if(p==='/api/usage'&&m==='GET')return json({plan:'free',remaining_seconds:null,resets_at:null,file_limit_seconds:1800,batch_limit:1,quota_source:'device'});
- if(['/api/usage','/api/usage/reserve','/api/usage/settle'].includes(p))return fail('unauthenticated',401);
  if(p!=='/api/_site/contact')return fail('not_found',404);
  if(m!=='POST')return fail('method_not_allowed',405);
  if(req.headers.get('Origin')!==url.origin)return fail('invalid_origin',403);

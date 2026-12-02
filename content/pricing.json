@@ -112,7 +112,7 @@
     },
     {
       "question": "Can I request a refund?",
-      "answer": "You can request one within seven days of your first purchase if you haven’t used paid features. See [refunds and cancellations](/refund/) for how to apply."
+      "answer": "You can request one within 14 days of a charge if you haven’t used the allowance it covers. See [refunds and cancellations](/refund/) for how to apply."
     }
   ],
   "schema": {
@@ -141,7 +141,7 @@
         "name": "Can I request a refund?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "You can request one within seven days of your first purchase if you haven’t used paid features. See refunds and cancellations for how to apply."
+          "text": "You can request one within 14 days of a charge if you haven’t used the allowance it covers. See refunds and cancellations for how to apply."
         }
       }
     ]

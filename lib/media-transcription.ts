@@ -1,16 +1,19 @@
 export type Segment = {start:number; end:number; text:string};
-type Options = {signal:AbortSignal; maxSeconds:number; resumeFrame:number; onStage:(s:string)=>void; onBytes:(bytes:number)=>void; onChunk:(rows:Segment[],frame:number,total:number)=>void};
+type Options = {signal:AbortSignal; maxSeconds:number; resumeFrame:number; streaming?:boolean; beforeRecognize:(seconds:number)=>Promise<void>; onStage:(s:string)=>void; onBytes:(bytes:number)=>void; onChunk:(rows:Segment[],frame:number,total:number)=>void};
 const rate=16000;
 // One interval is in flight at a time. A checkpoint is advanced only after
 // its rows have reached the editor, so aborting an inference cannot skip it.
 export async function transcribe(file:File,o:Options){
  const {signal}=o;
  o.onStage('Decoding your recording…');
- const ctx=new OfflineAudioContext(1,1,rate);
- const buffer=await ctx.decodeAudioData(await file.arrayBuffer());
+ const source=o.streaming?await (await import('./recording-source')).openRecording(file):null;
+ try{
+ const buffer=source?null:await new OfflineAudioContext(1,1,rate).decodeAudioData(await file.arrayBuffer());
  signal.throwIfAborted();
- if(!buffer.length||!Number.isFinite(buffer.duration))throw Error('No audio could be decoded.');
- if(buffer.duration>o.maxSeconds)throw Error(`This file exceeds the ${o.maxSeconds/60}-minute limit.`);
+ const seconds=source?.seconds??buffer?.duration??0;
+ if(!(Number.isFinite(seconds)&&seconds>0))throw Error('No audio could be decoded.');
+ if(seconds>o.maxSeconds)throw Error(`This file exceeds the ${o.maxSeconds/60}-minute limit.`);
+ await o.beforeRecognize(seconds);signal.throwIfAborted();
  const worker=new Worker('/__shipsite/media/worker.mjs',{type:'module'});
  let seq=0;
  function call(type:string,audio?:Float32Array<ArrayBuffer>):Promise<Segment[]>{return new Promise((resolve,reject)=>{
@@ -24,6 +27,8 @@ export async function transcribe(file:File,o:Options){
  try{
   o.onStage('Loading the English speech model…');await call('load');
   o.onStage('Recognizing English speech…');
+  if(source){let start=o.resumeFrame;for await(const pcm of source.windows(start,signal)){const end=start+pcm.length,rows=await call('recognize',pcm);signal.throwIfAborted();o.onChunk(rows.map(r=>({...r,start:r.start+start/rate,end:r.end+start/rate})),end,Math.round(seconds*rate));start=end}return}
+  if(!buffer)throw Error('Recording unavailable.');
   for(let start=o.resumeFrame;start<buffer.length;){
    signal.throwIfAborted();let end=Math.min(start+16*rate,buffer.length);
    // Prefer a quiet boundary in the final two seconds, without dropping samples.
@@ -32,4 +37,5 @@ export async function transcribe(file:File,o:Options){
    const rows=await call('recognize',pcm);signal.throwIfAborted();o.onChunk(rows.map(r=>({...r,start:r.start+start/rate,end:r.end+start/rate})),end,buffer.length);start=end;
   }
  }finally{worker.terminate()}
+ }finally{source?.dispose()}
 }
