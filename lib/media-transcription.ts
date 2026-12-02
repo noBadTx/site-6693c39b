@@ -47,7 +47,7 @@ async function mediaDuration(file: File, signal?: AbortSignal): Promise<number> 
       const cleanup = () => { clearTimeout(timer); signal?.removeEventListener("abort", abort); media.onloadedmetadata = null; media.onerror = null; };
       const abort = () => { cleanup(); reject(abortError()); };
       const timer = setTimeout(() => { cleanup(); reject(new Error("Media metadata timed out")); }, 15000);
-      media.onloadedmetadata = () => { const duration = media.duration; cleanup(); Number.isFinite(duration) && duration > 0 && duration <= MAX_SECONDS ? resolve(duration) : reject(new Error("Use a recording of at most 30 minutes")); };
+      media.onloadedmetadata = () => { const duration = media.duration; cleanup(); if (!Number.isFinite(duration) || duration <= 0) reject(new Error("No playable audio found. Choose a recording that contains speech.")); else if (duration > MAX_SECONDS) reject(new Error("Use a recording of at most 30 minutes")); else resolve(duration); };
       media.onerror = () => { cleanup(); reject(new Error("Unable to read this recording")); };
       signal?.addEventListener("abort", abort, { once: true });
       if (signal?.aborted) { abort(); return; }

@@ -14,10 +14,10 @@ An owner decision that relays your words reads `- date · intent — owner's wor
 _(none yet)_
 
 ## Product decisions
-_(none yet)_
+- 2026-12-02 · Maker chose build: In the actual release source, inspect each named registry entry and implement any missing dedicated native component from its route composition and ordered appr — why: The release gate names missing route implementations and an active checkout control, not a defect in the approved design or offer. The first observed sample error is an unresolved primary action; independently the frozen WAV has a zero-leng (from run_e0180ed3-c78)
 
 ## Open issues
-_(none yet)_
+- 2026-12-02 · The current local-audio test WAV contains only a 44-byte header and no audio frames; it belongs in the invalid-file test, not the successful playback test. — why: Only a nonempty speech recording can verify that visitors hear their own words at a transcript timestamp. (from run_e0180ed3-c78)
 
 ## Lessons
 _(none yet)_

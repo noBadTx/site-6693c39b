@@ -6,7 +6,7 @@
   "ctas": [
     {
       "label": "Transcribe my recording",
-      "href": "/#recording",
+      "href": "/#transcribe",
       "primary": true
     }
   ],
@@ -53,7 +53,7 @@
     {
       "id": "return",
       "title": "Ready with your recording?",
-      "body": "[Transcribe my audio](#recording)"
+      "body": "[Transcribe my audio](#transcribe)"
     }
   ],
   "schema": {
