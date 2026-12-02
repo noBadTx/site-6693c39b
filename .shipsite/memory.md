@@ -14,10 +14,12 @@ An owner decision that relays your words reads `- date · intent — owner's wor
 _(none yet)_
 
 ## Product decisions
+- 2026-12-02 · Maker chose build: Implement and self-check the packaged preview, preserving design and the sign-in-free, local-only editor. For valid decoded audio expose an accessible Play imme — why: The approved PRD and pricing already specify the missing workflow and tiers. The previous build restored route rendering and the primary action; it did not fix the newly reached playback/result path or implement commerce UI. Real browser ev (from run_f37aed46-7f2-infra-qa)
 - 2026-12-02 · Maker chose build: In the actual release source, inspect each named registry entry and implement any missing dedicated native component from its route composition and ordered appr — why: The release gate names missing route implementations and an active checkout control, not a defect in the approved design or offer. The first observed sample error is an unresolved primary action; independently the frozen WAV has a zero-leng (from run_e0180ed3-c78)
 
 ## Open issues
 - 2026-12-02 · The current local-audio test WAV contains only a 44-byte header and no audio frames; it belongs in the invalid-file test, not the successful playback test. — why: Only a nonempty speech recording can verify that visitors hear their own words at a transcript timestamp. (from run_e0180ed3-c78)
 
 ## Lessons
-_(none yet)_
+- 2026-12-02 · The Terms name Account as the place to manage or cancel a paid plan instead of sending buyers to other pages to find out where to cancel. — why: QA sent it back on /terms/ (from copy agent)
+- 2026-12-02 · Verify on-device transcription with real speech in Chromium and WebKit: select a nonzero timestamp, replay, preserve corrections across retry, and reopen the actual UTF-8 download. — why: A short WAV and Chromium export passed while a WebKit export stayed disabled and a separate spoken MP3 lost edits on retry; decoding or showing a player is not delivery. (from run_f37aed46-7f2-infra-qa)

@@ -1,12 +1,10 @@
+import {auth} from "./auth.mjs";
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(error,status)=>json({error},status);
 export async function api(req,env,url){
  const p=url.pathname,m=req.method;
  if(m==='POST' && req.headers.get('Origin') && req.headers.get('Origin')!==url.origin)return fail('invalid_origin',403);
- if(p==='/api/auth/config'&&m==='GET')return json({google_connected:false});
- if(p==='/api/auth/me'&&m==='GET')return json({user:null});
- if(p==='/api/auth/logout'&&m==='POST')return json({ok:true});
- if(p.startsWith('/api/auth/google/'))return fail('google_not_connected',503);
+ if(p.startsWith('/api/auth/'))return auth(req,env,url);
  if(p.startsWith('/api/pay/'))return fail('payments_not_connected',503);
  if(p==='/api/usage'&&m==='GET')return json({plan:'free',remaining_seconds:null,resets_at:null,file_limit_seconds:1800,batch_limit:1,quota_source:'device'});
  if(['/api/usage','/api/usage/reserve','/api/usage/settle'].includes(p))return fail('unauthenticated',401);
