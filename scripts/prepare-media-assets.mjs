@@ -88,7 +88,7 @@ export async function prepareMediaAssets(project = process.cwd(), fetcher = fetc
   const root = await realpath(project);
   const selected = (await Promise.all(['app', 'components', 'lib'].map(name => used(join(root, name), root)))).some(Boolean);
   if (!selected) return { prepared: false, reason: 'No media-transcription imports' };
-  const output = join(root, 'public', '__shipsite', 'media');
+  const output = join(root, process.env.MEDIA_OUTPUT || 'public', '__shipsite', 'media');
   const cache = join(root, '.cache', 'shipsite-media');
   await ownedDirectory(root, output); await ownedDirectory(root, cache);
   const ready = join(output, 'ready.json');

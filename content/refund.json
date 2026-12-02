@@ -1,34 +1,25 @@
 {
-  "title": "Refunds and Cancellations | Audio to Text",
-  "description": "Stop a future subscription renewal or request a refund on an unused first purchase.",
-  "h1": "Refunds and cancellations",
-  "heroText": "Cancellation stops a future renewal. To ask for money back on a payment already made, send a separate refund request.",
+  "title": "Refund Policy — Audio to Text",
+  "description": "Refund Policy for Audio to Text: data practices, commitments, and how to reach the operator.",
+  "h1": "Refund Policy",
+  "heroText": "This page states the refund policy for Audio to Text. Practices change only after this page is updated.",
   "ctas": [],
   "sections": [
     {
-      "id": "cancel",
-      "title": "Stop the next charge",
-      "body": "Cancel in your [account](/account/) before renewal; no reason is required. You keep paid access until the period ends, then return to Free without losing files you already downloaded."
+      "id": "refund",
+      "title": "Refund",
+      "body": "Payments are taken by a hosted payment provider; this site never sees or stores your card details. Prices and any tax that applies are shown at checkout. A subscription is billed in advance for the period you choose and renews until you cancel. You can cancel at any time from your account: no further charge is made, and what you paid for stays available until the end of the period already paid. Refunds: within 14 days of a charge, if you have not used the paid allowance that charge covers, ask through the site's contact options for a full refund. A period or allowance already used is not refunded, except where the law requires it. If a fault of ours keeps a paid feature from working, ask for a refund in proportion. Nothing here limits the rights you have under the consumer law of where you live."
     },
     {
-      "id": "request",
-      "title": "Request a refund",
-      "body": "If this is your first purchase and you have not used paid features, request a refund within seven days of purchase. This policy does not limit your statutory rights.",
-      "steps": [
-        {
-          "title": "Identify the payment",
-          "body": "Use the [support form](/contact/) and include your account email, receipt reference and purchase date."
-        },
-        {
-          "title": "Watch for confirmation",
-          "body": "Support checks the payment and paid-feature use and replies to your request. Approved refunds go back through the original payment method; the posting time depends on the payment provider."
-        }
-      ]
+      "id": "non-affiliation",
+      "title": "Non-Affiliation",
+      "body": "This site is an independent, unofficial reference and is not affiliated with, sponsored by, or endorsed by any product or trademark holder it describes. All trademarks belong to their respective owners."
     }
   ],
   "schema": {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    "name": "Refunds and cancellations"
+    "name": "Refund Policy",
+    "dateModified": "2026-12-02"
   }
 }

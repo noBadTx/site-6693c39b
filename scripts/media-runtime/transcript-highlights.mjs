@@ -4,8 +4,8 @@ const normalize = value => value.replace(/\s+/g, ' ').trim();
  * This validates structure and provenance; ASR word accuracy needs separate QA.
  */
 export function buildTranscriptHighlights(result, durationSeconds, maxHighlights = 5) {
-  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 120 || !Number.isInteger(maxHighlights) || maxHighlights < 1 || maxHighlights > 8) throw Error('transcript_limits_invalid');
-  if (!result || typeof result.text !== 'string' || !result.text.trim() || result.text.length > 20000 || !Array.isArray(result.chunks) || !result.chunks.length || result.chunks.length > 1000) throw Error('transcript_structure_invalid');
+  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || durationSeconds > 1800 || !Number.isInteger(maxHighlights) || maxHighlights < 1 || maxHighlights > 8) throw Error('transcript_limits_invalid');
+  if (!result || typeof result.text !== 'string' || !result.text.trim() || result.text.length > 200000 || !Array.isArray(result.chunks) || !result.chunks.length || result.chunks.length > 1000) throw Error('transcript_structure_invalid');
   const chunks = [];
   let previousEnd = 0;
   for (const [index, chunk] of result.chunks.entries()) {
@@ -40,5 +40,5 @@ export function buildTranscriptHighlights(result, durationSeconds, maxHighlights
   const highlights=[...selected.values()].sort((a,b)=>a.start-b.start).filter(p=>{
     const key=p.text.toLowerCase();if(seen.has(key))return false;seen.add(key);return true;
   });
-  return {kind:'extractive-highlights',transcript:result.text.trim(),durationSeconds,highlights};
+  return {kind:'extractive-highlights',transcript:result.text.trim(),durationSeconds,highlights,segments:passages};
 }

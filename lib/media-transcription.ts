@@ -1,5 +1,5 @@
 export type MediaHighlight = { text: string; start: number; end: number; sourceChunkIndices: number[] };
-export type MediaTranscript = { kind: "extractive-highlights"; transcript: string; durationSeconds: number; highlights: MediaHighlight[] };
+export type MediaTranscript = { kind: "extractive-highlights"; transcript: string; durationSeconds: number; highlights: MediaHighlight[]; segments: MediaHighlight[] };
 export type MediaTranscriptionOptions = { signal?: AbortSignal; onProgress?: (phase: "decoding" | "loading" | "transcribing") => void };
 type Reply = { id: number; ok?: boolean; type?: string; phase?: "loading" | "transcribing"; error?: string; partialTranscript?: unknown; highlights?: MediaTranscript };
 
@@ -27,8 +27,8 @@ function transcriptionFailure(reply: Reply): Error {
   return new Error(reply.error === "No speech detected" ? "No speech detected" : "Unable to transcribe this recording. Try again or choose another recording.");
 }
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const MAX_SECONDS = 120;
+const MAX_BYTES = 512 * 1024 * 1024;
+const MAX_SECONDS = 1800;
 const abortError = () => new DOMException("Transcription cancelled", "AbortError");
 
 function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -47,7 +47,7 @@ async function mediaDuration(file: File, signal?: AbortSignal): Promise<number> 
       const cleanup = () => { clearTimeout(timer); signal?.removeEventListener("abort", abort); media.onloadedmetadata = null; media.onerror = null; };
       const abort = () => { cleanup(); reject(abortError()); };
       const timer = setTimeout(() => { cleanup(); reject(new Error("Media metadata timed out")); }, 15000);
-      media.onloadedmetadata = () => { const duration = media.duration; cleanup(); Number.isFinite(duration) && duration > 0 && duration <= MAX_SECONDS ? resolve(duration) : reject(new Error("Use a recording of at most 2 minutes")); };
+      media.onloadedmetadata = () => { const duration = media.duration; cleanup(); Number.isFinite(duration) && duration > 0 && duration <= MAX_SECONDS ? resolve(duration) : reject(new Error("Use a recording of at most 30 minutes")); };
       media.onerror = () => { cleanup(); reject(new Error("Unable to read this recording")); };
       signal?.addEventListener("abort", abort, { once: true });
       if (signal?.aborted) { abort(); return; }
@@ -85,8 +85,7 @@ export function createMediaTranscriber() {
     async transcribe(file: File, options: MediaTranscriptionOptions = {}): Promise<MediaTranscript> {
       if (disposed) throw new Error("Media transcriber is disposed");
       if (busy) throw new Error("A transcription is already running");
-      if (!(file instanceof File) || !file.size || file.size > MAX_BYTES) throw new Error("Choose a non-empty recording no larger than 10 MB");
-      if (!/\.(wav|webm)$/i.test(file.name)) throw new Error("Choose a WAV or WebM recording");
+      if (!(file instanceof File) || !file.size || file.size > MAX_BYTES) throw new Error("Choose a non-empty recording no larger than 512 MB");
       options.signal?.throwIfAborted(); busy = true;
       const controller = new AbortController(); activeController = controller;
       const signal = controller.signal;

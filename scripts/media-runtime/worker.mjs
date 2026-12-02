@@ -41,7 +41,7 @@ self.onmessage=async ({data})=>{
    self.postMessage({id:data.id,ok:true,type:'loaded',durationMs:performance.now()-start});return;
   }
   if(!transcriber)throw Error('Model is not loaded');
-  if(!(data.audio instanceof Float32Array)||!data.audio.length||data.audio.length>16000*120||data.audio.some(x=>!Number.isFinite(x)))throw Error('Invalid or oversized decoded audio');
+  if(!(data.audio instanceof Float32Array)||!data.audio.length||data.audio.length>16000*1800||data.audio.some(x=>!Number.isFinite(x)))throw Error('Invalid or oversized decoded audio');
   const speech=await speechEvidence(data.audio);
   if(!speech.detected){self.postMessage({id:data.id,ok:false,error:'No speech detected',speech,durationMs:performance.now()-start});return;}
   self.postMessage({id:data.id,type:'progress',phase:'transcribing'});
