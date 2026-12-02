@@ -1,0 +1,14 @@
+{
+  "available": [
+    "/images/interview.png",
+    "/images/proof.png",
+    "/images/recording.png",
+    "/images/relisten.png",
+    "/images/vision-manifest.json",
+    "/images/entities/minutes-per-month.svg",
+    "/images/entities/minutes-per-recording.svg",
+    "/images/entities/files-per-batch.svg",
+    "/images/entities/download-edited-files-together.svg"
+  ],
+  "missing": []
+}

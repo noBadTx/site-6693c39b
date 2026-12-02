@@ -1,0 +1,34 @@
+{
+  "title": "Refunds and Cancellations | Audio to Text",
+  "description": "Stop a future subscription renewal or request a refund on an unused first purchase.",
+  "h1": "Refunds and cancellations",
+  "heroText": "Cancellation stops a future renewal. To ask for money back on a payment already made, send a separate refund request.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "cancel",
+      "title": "Stop the next charge",
+      "body": "Cancel in your [account](/account/) before renewal; no reason is required. You keep paid access until the period ends, then return to Free without losing files you already downloaded."
+    },
+    {
+      "id": "request",
+      "title": "Request a refund",
+      "body": "If this is your first purchase and you have not used paid features, request a refund within seven days of purchase. This policy does not limit your statutory rights.",
+      "steps": [
+        {
+          "title": "Identify the payment",
+          "body": "Use the [support form](/contact/) and include your account email, receipt reference and purchase date."
+        },
+        {
+          "title": "Watch for confirmation",
+          "body": "Support checks the payment and paid-feature use and replies to your request. Approved refunds go back through the original payment method; the posting time depends on the payment provider."
+        }
+      ]
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Refunds and cancellations"
+  }
+}

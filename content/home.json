@@ -1,0 +1,67 @@
+{
+  "title": "Audio to Text — Free English Recording Transcription",
+  "description": "Convert English audio to text for free on your device. Replay a passage, correct the words and download your transcript without signing in.",
+  "h1": "Transcribe English audio to text",
+  "heroText": "Choose a recording to transcribe for free, without an account. The speech model downloads to your device. Your recording stays here.",
+  "ctas": [
+    {
+      "label": "Transcribe my recording",
+      "href": "/#recording",
+      "primary": true
+    }
+  ],
+  "sections": [
+    {
+      "id": "recording",
+      "title": "Start with one recording",
+      "body": "Free includes 120 minutes per month, one recording at a time, up to 30 minutes each. For a longer interview or several files to review together, [compare recording limits](/pricing/)."
+    },
+    {
+      "id": "review",
+      "title": "Check a quotation",
+      "body": "Machine-generated draft. Replay names and quotations before you use them.",
+      "steps": [
+        {
+          "title": "Find the passage",
+          "body": "Look for a distinctive phrase from the answer you want to quote. Select its timestamped segment to hear the recording from that point rather than listening through the whole interview again."
+        },
+        {
+          "title": "Listen for meaning",
+          "body": "A missing “not” can reverse an answer even when the rest reads smoothly. Listen through the end of the sentence, including any qualification the speaker adds after a pause."
+        },
+        {
+          "title": "Correct the wording",
+          "body": "Edit the segment where the words differ. For a name with two plausible spellings, use the spelling your guest gave you; the sound alone may not tell you which is right."
+        }
+      ]
+    },
+    {
+      "id": "save",
+      "title": "Keep the corrected copy",
+      "body": "Download the transcript before closing the page. The UTF-8 text file keeps your edits and line breaks, so you can open it in a text editor without copying passages out one by one.",
+      "items": [
+        {
+          "title": "Before sending",
+          "body": "Open the downloaded file and check the passage you corrected, including where the next speaker’s answer starts. If you made another edit after downloading, save a fresh copy."
+        },
+        {
+          "title": "If a download fails",
+          "body": "Keep the draft open while you check your browser’s downloads. If no file appeared, [describe the download issue](/contact/) without including the interview itself."
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "title": "Ready with your recording?",
+      "body": "[Transcribe my audio](#recording)"
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Audio to Text",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Web browser",
+    "url": "https://site.example/"
+  }
+}

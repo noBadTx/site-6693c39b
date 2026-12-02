@@ -1,0 +1,29 @@
+{
+  "title": "Terms of Use | Audio to Text",
+  "description": "Conditions for processing interview recordings, using transcript drafts and subscribing to a paid plan.",
+  "h1": "Terms of use",
+  "heroText": "Use Audio to Text only for recordings you have the right to process. Having a copy does not by itself give you permission to record someone, share their words or publish the interview.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "publication",
+      "title": "Before quoting a speaker",
+      "body": "The transcript is a machine-generated draft, not a certified record. You are responsible for checking the wording against the original before relying on it or sharing it."
+    },
+    {
+      "id": "access",
+      "title": "Lawful use and access",
+      "body": "Do not use the service illegally or attempt to bypass subscription limits. Access may be suspended for misuse; nothing in these terms limits rights or remedies that cannot legally be excluded."
+    },
+    {
+      "id": "billing",
+      "title": "Subscription terms",
+      "body": "The charge and renewal period are shown before you pay. Review the [refund and cancellation policy](/refund/) or [contact support](/contact/) about an account restriction."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Terms of use"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "title": "Checkout | Audio to Text",
+  "description": "Review the charge due today, applicable tax and recurring price before paying for your subscription.",
+  "h1": "Checkout",
+  "heroText": "Check the plan and billing period you selected before confirming payment.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "total",
+      "title": "Due today",
+      "body": "Review the total in US dollars, including any tax for your billing location. Compare it with the renewal amount: a first-month discount does not repeat."
+    },
+    {
+      "id": "after",
+      "title": "After payment",
+      "body": "Your subscription becomes available after payment is confirmed. If it doesn’t appear in your [account](/account/), [ask about the charge](/contact/) before paying again."
+    },
+    {
+      "id": "policy",
+      "title": "Before you subscribe",
+      "body": "Your plan renews until you cancel. Read the [cancellation and refund conditions](/refund/) before entering card details at the payment provider’s checkout."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Checkout"
+  }
+}

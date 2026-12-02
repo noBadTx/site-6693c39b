@@ -1,0 +1,16 @@
+{
+  "name": "Audio to Text",
+  "short_name": "Audio to Text",
+  "description": "Transcribe an English recording on your device, replay a quotation, and save your corrected transcript without signing in.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#daec83",
+  "theme_color": "#daec83",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ]
+}

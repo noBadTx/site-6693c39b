@@ -1,0 +1,181 @@
+{
+  "title": "Pricing | Audio to Text",
+  "description": "Compare Free, Interview and Studio pricing for individual recordings, weekly interviews or a backlog of files.",
+  "h1": "Pricing",
+  "heroText": "Choose a plan for the recordings on your desk. All plans transcribe on your device.",
+  "ctas": [
+    {
+      "label": "Try Free",
+      "href": "/",
+      "primary": false
+    },
+    {
+      "label": "Choose Interview monthly",
+      "href": "/checkout/",
+      "primary": false,
+      "action": "checkout",
+      "product": "interview",
+      "provider": "stripe"
+    },
+    {
+      "label": "Choose Interview yearly",
+      "href": "/checkout/",
+      "primary": false,
+      "action": "checkout",
+      "product": "interview-year",
+      "provider": "stripe"
+    },
+    {
+      "label": "Choose Studio monthly",
+      "href": "/checkout/",
+      "primary": false,
+      "action": "checkout",
+      "product": "studio",
+      "provider": "stripe"
+    },
+    {
+      "label": "Choose Studio yearly",
+      "href": "/checkout/",
+      "primary": false,
+      "action": "checkout",
+      "product": "studio-year",
+      "provider": "stripe"
+    }
+  ],
+  "sections": [
+    {
+      "id": "plans",
+      "title": "Choose your plan",
+      "body": "",
+      "items": [
+        {
+          "title": "Free · Occasional recordings",
+          "body": "$0. Edit and download each transcript without signing in."
+        },
+        {
+          "title": "Interview · Recommended for weekly interviews",
+          "body": "$8 for the first month for new customers, then $10/month."
+        },
+        {
+          "title": "Interview · Annual billing",
+          "body": "$8.33/month equivalent, billed $100 yearly. Save 17% against regular monthly billing."
+        },
+        {
+          "title": "Studio · For a season of interviews",
+          "body": "$20/month."
+        },
+        {
+          "title": "Studio · Annual billing",
+          "body": "$16.67/month equivalent, billed $200 yearly. Save 17% against monthly billing."
+        }
+      ]
+    },
+    {
+      "id": "compare",
+      "title": "Recording limits",
+      "body": "",
+      "table": {
+        "caption": "Capacity by plan",
+        "columns": [
+          "Allowance",
+          "Free",
+          "Interview",
+          "Studio"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Minutes per month",
+              "120",
+              "600",
+              "2,400"
+            ],
+            "recordKey": "minutes-per-month",
+            "observedAt": "2026-11-29T12:44:13.267Z"
+          },
+          {
+            "cells": [
+              "Minutes per recording",
+              "30",
+              "90",
+              "240"
+            ],
+            "recordKey": "minutes-per-recording",
+            "observedAt": "2026-11-29T12:44:13.267Z"
+          },
+          {
+            "cells": [
+              "Files per batch",
+              "1",
+              "5",
+              "20"
+            ],
+            "recordKey": "files-per-batch",
+            "observedAt": "2026-11-29T12:44:13.267Z"
+          },
+          {
+            "cells": [
+              "Download edited files together",
+              "No",
+              "No",
+              "Yes"
+            ],
+            "recordKey": "download-edited-files-together",
+            "observedAt": "2026-11-29T12:44:13.267Z"
+          }
+        ],
+        "lastCheckedAt": "2026-11-29T12:44:13.267Z"
+      }
+    },
+    {
+      "id": "trust",
+      "title": "Payment security",
+      "body": "Secure checkout."
+    }
+  ],
+  "faq": [
+    {
+      "question": "Do unused minutes carry over?",
+      "answer": "No. Minutes reset monthly, including on yearly subscriptions."
+    },
+    {
+      "question": "How do I stop renewal?",
+      "answer": "Cancel in your [account](/account/) before the next charge. Your plan continues until the end of the paid period."
+    },
+    {
+      "question": "Can I request a refund?",
+      "answer": "You can request one within seven days of your first purchase if you haven’t used paid features. See [refunds and cancellations](/refund/) for how to apply."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "name": "Pricing",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Do unused minutes carry over?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Minutes reset monthly, including on yearly subscriptions."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I stop renewal?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Cancel in your account before the next charge. Your plan continues until the end of the paid period."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can I request a refund?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "You can request one within seven days of your first purchase if you haven’t used paid features. See refunds and cancellations for how to apply."
+        }
+      }
+    ]
+  }
+}
