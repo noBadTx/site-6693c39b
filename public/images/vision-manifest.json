@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-01T20:59:33.215Z",
+  "assets": {
+    "/images/interview.png": {
+      "path": "/images/interview.png",
+      "width": 1880,
+      "height": 1253,
+      "orientation": "landscape",
+      "dominantColors": [
+        "#93948b",
+        "#69696b",
+        "#a8ada9",
+        "#666d72",
+        "#c5cbcb"
+      ],
+      "contentDescription": "Two women sit facing each other with microphones and pop filters between them. Both hold cups, and the woman on the right gestures toward the other.",
+      "subjectTags": [
+        "interview",
+        "microphones",
+        "conversation",
+        "cups",
+        "plants"
+      ],
+      "composition": "full-scene",
+      "textDensity": "none",
+      "qualityScore": 94,
+      "suitableRoles": [
+        "hero-subject",
+        "section-media",
+        "gallery-media"
+      ],
+      "usage": "page",
+      "annotator": "vlm",
+      "annotatedAt": "2026-12-01T20:59:33.215Z",
+      "sourceEtag": "3aa2097c552d181bf7bfa3269a9273eb"
+    },
+    "/images/proof.png": {
+      "path": "/images/proof.png",
+      "width": 867,
+      "height": 1300,
+      "orientation": "portrait",
+      "dominantColors": [
+        "#e8eae8",
+        "#b39c87",
+        "#e3e2dd",
+        "#9d836d",
+        "#b4967d"
+      ],
+      "contentDescription": "A hand holds a magnifying glass over a printed document on a wooden surface. The lens enlarges the underlined heading “TERMS AND CONDITIONS.”",
+      "subjectTags": [
+        "magnifying glass",
+        "document",
+        "fine print",
+        "hand",
+        "terms and conditions"
+      ],
+      "composition": "full-scene",
+      "textDensity": "heavy",
+      "qualityScore": 80,
+      "suitableRoles": [
+        "section-media",
+        "gallery-media"
+      ],
+      "usage": "reference-only",
+      "annotator": "vlm",
+      "annotatedAt": "2026-12-01T20:59:33.215Z",
+      "sourceEtag": "4985153cf1524503fec61e1bf86fe07d"
+    },
+    "/images/recording.png": {
+      "path": "/images/recording.png",
+      "width": 867,
+      "height": 1300,
+      "orientation": "portrait",
+      "dominantColors": [
+        "#b62326",
+        "#c72628",
+        "#e83839",
+        "#9a181b",
+        "#7d1618"
+      ],
+      "contentDescription": "A hand holds a silver and black cassette recorder against folds of shiny red fabric. A cassette is visible through the window above the speaker grille.",
+      "subjectTags": [
+        "recorder",
+        "cassette",
+        "hand",
+        "red fabric"
+      ],
+      "composition": "isolated-subject",
+      "textDensity": "some",
+      "qualityScore": 86,
+      "suitableRoles": [
+        "hero-subject",
+        "section-media",
+        "gallery-media"
+      ],
+      "usage": "page",
+      "annotator": "vlm",
+      "annotatedAt": "2026-12-01T20:59:33.215Z",
+      "sourceEtag": "5c40059694b216ba0a38e4d4c37f76b7"
+    },
+    "/images/relisten.png": {
+      "path": "/images/relisten.png",
+      "width": 867,
+      "height": 1300,
+      "orientation": "portrait",
+      "dominantColors": [
+        "#babac6",
+        "#94959a",
+        "#c7c6d5",
+        "#989ba3",
+        "#a4a7ad"
+      ],
+      "contentDescription": "A woman wearing wired headphones sits cross-legged with one hand on a laptop keyboard. Plants and mirrored disco balls surround her.",
+      "subjectTags": [
+        "headphones",
+        "laptop",
+        "listening",
+        "plants",
+        "disco balls"
+      ],
+      "composition": "full-scene",
+      "textDensity": "some",
+      "qualityScore": 91,
+      "suitableRoles": [
+        "hero-subject",
+        "section-media",
+        "gallery-media"
+      ],
+      "usage": "page",
+      "annotator": "vlm",
+      "annotatedAt": "2026-12-01T20:59:33.215Z",
+      "sourceEtag": "d43995f896c623a5b68f1d95058230a2"
+    }
+  },
+  "vision": {
+    "lastVlmSuccessAt": "2026-12-01T20:59:33.215Z"
+  }
+}

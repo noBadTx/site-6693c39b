@@ -1,0 +1,13 @@
+import type { ComponentType } from "react";
+import type { PageContent } from "@/lib/content";
+import type { Route,SiteConfig } from "@/lib/site-config";
+import "./site.css";
+import Home from "./Home";
+import Pricing from "./Pricing";
+import Account from "./Account";
+import Checkout from "./Checkout";
+import Contact from "./Contact";
+import Privacy from "./Privacy";
+import Terms from "./Terms";
+import Refund from "./Refund";
+export const nativeRoutes:Record<string,ComponentType<{content:PageContent,route:Route,config:SiteConfig}>>={"/":Home,"/pricing/":Pricing,"/account/":Account,"/checkout/":Checkout,"/contact/":Contact,"/privacy/":Privacy,"/terms/":Terms,"/refund/":Refund};

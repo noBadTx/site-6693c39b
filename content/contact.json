@@ -1,0 +1,24 @@
+{
+  "title": "Contact Support | Audio to Text",
+  "description": "Send a support message about a transcript, download, charge or privacy request without sharing your recording.",
+  "h1": "Contact support",
+  "heroText": "Write through the form below. Include a reply address, but leave out recordings, transcript excerpts, passwords and card details.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "recordings",
+      "title": "Recording or download trouble",
+      "body": "Tell us your browser, recording length, the step that failed and what you expected instead. For a feature request, describe the task you couldn’t finish; support can help troubleshoot but can’t listen to a recording for you."
+    },
+    {
+      "id": "requests",
+      "title": "Billing or privacy requests",
+      "body": "For a charge, include the receipt reference and charge date. For a [privacy request](/privacy/), identify the account and say which information you want to access, correct or delete."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "ContactPage",
+    "name": "Contact support"
+  }
+}

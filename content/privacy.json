@@ -1,0 +1,58 @@
+{
+  "title": "Privacy Policy | Audio to Text",
+  "description": "See what stays on your device and what information Audio to Text handles for subscriptions, support and site operations.",
+  "h1": "Privacy policy",
+  "heroText": "Audio to Text is an independent site run by its owner. Your browser processes your recording; the site does not receive the audio, its filename, the draft or your corrections during transcription.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "storage",
+      "title": "On your device",
+      "body": "Ending the task releases the working transcript from memory. Clearing the model cache in browser settings does not delete files you downloaded; delete those from your device yourself."
+    },
+    {
+      "id": "records",
+      "title": "Information the site handles",
+      "body": "",
+      "items": [
+        {
+          "title": "Account and subscription",
+          "body": "The account service uses your email to restore access. Plan checks use recording duration, entitlement and a random job reference. Account deletion removes the account separately from legally required transaction records."
+        },
+        {
+          "title": "Payment",
+          "body": "The payment provider receives card details directly. The billing system retains payment references for subscription checks, disputes and refunds until applicable financial retention and dispute periods end."
+        },
+        {
+          "title": "Support",
+          "body": "The site uses messages and reply addresses to answer requests. Support records are cleared 30 days after closure, except billing disputes subject to financial retention requirements."
+        },
+        {
+          "title": "Site operations",
+          "body": "The site and its host use route, time and error codes for security and fault diagnosis. Page and interaction counts are aggregated without identifiers, analytics cookies or individual event histories."
+        }
+      ]
+    },
+    {
+      "id": "rights",
+      "title": "Cookies and your choices",
+      "body": "Necessary cookies support secure sign-in and payment; signing out ends your account session. The site does not use advertising trackers or sell personal information.",
+      "items": [
+        {
+          "title": "Request a change",
+          "body": "[Contact support](/contact/) for access, correction or deletion. Where applicable, California residents may also request limits on sensitive information use or opt out of sale or advertising-related sharing without discrimination."
+        }
+      ]
+    },
+    {
+      "id": "your-files",
+      "title": "Your Files",
+      "body": "Processing that runs on your device uploads no file. The site records only an anonymous summary of each job (such as its length, format and whether it succeeded), never a file's content or name."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Privacy policy"
+  }
+}

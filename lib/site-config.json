@@ -1,0 +1,880 @@
+{
+  "title": "Audio to Text",
+  "description": "Transcribe an English recording on your device, replay a quotation, and save your corrected transcript without signing in.",
+  "brandName": "Audio to Text",
+  "domain": "site-6693c39b.shipsite-preview.dev",
+  "language": "en",
+  "locales": [],
+  "routes": [
+    {
+      "path": "/",
+      "contentKey": "home",
+      "title": "Audio to Text — Free English Recording Transcription",
+      "description": "Convert English audio to text for free on your device. Replay a passage, correct the words and download your transcript without signing in.",
+      "index": true,
+      "canonical": "/",
+      "navLabel": "Audio to Text",
+      "role": "home",
+      "routeArchetype": "home_tool",
+      "indexPolicy": "index",
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/",
+      "coverageMode": "direct_screen",
+      "representativeScreenId": null,
+      "designIrHash": "a7c4f1ec64b5085e53048713be203317ee88df55516c5498b50ccae5dedf93a3",
+      "requiredStates": [
+        "empty",
+        "selected_or_uploaded",
+        "processing",
+        "success",
+        "validation_error",
+        "runtime_error",
+        "reset"
+      ],
+      "requiredActions": [
+        "select_or_upload",
+        "preview_source",
+        "start_or_confirm_processing",
+        "preview_result",
+        "download",
+        "replace_or_reset"
+      ],
+      "copyContractRef": "copy:abbcba31e3d6d820ee695e0d91849d7e64cb156f44fcf8ffc79a5189e49f56fb",
+      "verdict": "not_applicable",
+      "publicExposure": true,
+      "lastModified": "2026-12-02"
+    },
+    {
+      "path": "/pricing/",
+      "contentKey": "pricing",
+      "title": "Pricing | Audio to Text",
+      "description": "Compare Free, Interview and Studio pricing for individual recordings, weekly interviews or a backlog of files.",
+      "index": true,
+      "canonical": "/pricing/",
+      "navLabel": "Pricing",
+      "role": "pricing",
+      "routeArchetype": "pricing",
+      "indexPolicy": "index",
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/pricing/",
+      "coverageMode": "direct_screen",
+      "representativeScreenId": null,
+      "designIrHash": "0d3e81059dcb8cdd89349d24cefc43114e82164f6e9aaf154f45cd496af69ec6",
+      "requiredStates": [
+        "plans_ready",
+        "checkout_unavailable_or_removed"
+      ],
+      "requiredActions": [
+        "inspect_plan_limits",
+        "select_plan_or_contact"
+      ],
+      "copyContractRef": "copy:ee4160b72641ce08de1e4404cac4492dbe7b2de98fd79e9fa9b9a6d29e318230",
+      "verdict": "not_applicable",
+      "publicExposure": true,
+      "lastModified": "2026-12-02"
+    },
+    {
+      "path": "/account/",
+      "contentKey": "account",
+      "title": "Account | Audio to Text",
+      "description": "Manage your subscription, check remaining minutes and find your next renewal.",
+      "index": false,
+      "canonical": "/account/",
+      "navLabel": "Account",
+      "role": "detail",
+      "routeArchetype": "account",
+      "indexPolicy": "noindex",
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/account/",
+      "coverageMode": "direct_screen",
+      "representativeScreenId": null,
+      "designIrHash": "0fc6cde490be88aa507ce0243480e0145af253f587c741e87fff99db8320e356",
+      "requiredStates": [
+        "unauthenticated_redirect",
+        "loading",
+        "ready",
+        "error",
+        "session_expired"
+      ],
+      "requiredActions": [
+        "load_session_identity",
+        "navigate_account_sections",
+        "logout"
+      ],
+      "copyContractRef": "copy:b13d7999161a389f3cd50cc299c78c58c8018072ca48df15c18f597e497bb8c1",
+      "verdict": "not_applicable",
+      "publicExposure": true,
+      "lastModified": "2026-12-02"
+    },
+    {
+      "path": "/checkout/",
+      "contentKey": "checkout",
+      "title": "Checkout | Audio to Text",
+      "description": "Review the charge due today, applicable tax and recurring price before paying for your subscription.",
+      "index": false,
+      "canonical": "/checkout/",
+      "navLabel": "Checkout",
+      "role": "detail",
+      "routeArchetype": "article_guide",
+      "indexPolicy": "noindex",
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/checkout/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "fd58115ea99c874c687f5414c84ca758e0f3289918e92e18e0ea0c0f80243dad",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_context",
+        "follow_contextual_cta"
+      ],
+      "copyContractRef": "copy:06670196358acfa6a3322bd1bf45b647f602ca3c74833e412ca6305c81441b56",
+      "verdict": "not_applicable",
+      "publicExposure": true,
+      "lastModified": "2026-12-02"
+    },
+    {
+      "path": "/contact/",
+      "contentKey": "contact",
+      "title": "Contact Support | Audio to Text",
+      "description": "Send a support message about a transcript, download, charge or privacy request without sharing your recording.",
+      "index": false,
+      "canonical": "/contact/",
+      "navLabel": "Contact support",
+      "role": "contact",
+      "routeArchetype": "article_guide",
+      "indexPolicy": "noindex",
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/contact/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "af915c77d677b945c81d7e7ed961675c41a919452b3f1e2edc22df913f239224",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_context",
+        "follow_contextual_cta"
+      ],
+      "copyContractRef": "copy:d668895415b7d9d67cc02261bdc13f36c7b2bc166f269a230fe28e6d09c8f902",
+      "verdict": "not_applicable",
+      "publicExposure": true,
+      "lastModified": "2026-12-02"
+    },
+    {
+      "path": "/privacy/",
+      "contentKey": "privacy",
+      "title": "Privacy Policy | Audio to Text",
+      "description": "See what stays on your device and what information Audio to Text handles for subscriptions, support and site operations.",
+      "index": false,
+      "canonical": "/privacy/",
+      "navLabel": "Privacy policy",
+      "role": "legal",
+      "routeArchetype": "legal",
+      "indexPolicy": "noindex",
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/privacy/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "19c98e6728a18851a051a6ecf84826989c2e3d8ff561d1e95dd27b91e229244a",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_document",
+        "return_to_product"
+      ],
+      "copyContractRef": "copy:7a52a87a0b33b7a7650d297c74dc97340ba744477236a6a3b3cefe91d1c6ed98",
+      "verdict": "not_applicable",
+      "publicExposure": true,
+      "lastModified": "2026-12-02"
+    },
+    {
+      "path": "/terms/",
+      "contentKey": "terms",
+      "title": "Terms of Use | Audio to Text",
+      "description": "Conditions for processing interview recordings, using transcript drafts and subscribing to a paid plan.",
+      "index": false,
+      "canonical": "/terms/",
+      "navLabel": "Terms of use",
+      "role": "legal",
+      "routeArchetype": "legal",
+      "indexPolicy": "noindex",
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/terms/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "c6ee96c9ec0fca6e6ca8c08afa2c87fb23b6cf0f8f659d1b97f6131c8bf66393",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_document",
+        "return_to_product"
+      ],
+      "copyContractRef": "copy:a980afeb4944c7c39ce14c34eebc1c131b764ed43191a7141271cc7f3a8837a7",
+      "verdict": "not_applicable",
+      "publicExposure": true,
+      "lastModified": "2026-12-02"
+    },
+    {
+      "path": "/refund/",
+      "contentKey": "refund",
+      "title": "Refunds and Cancellations | Audio to Text",
+      "description": "Stop a future subscription renewal or request a refund on an unused first purchase.",
+      "index": false,
+      "canonical": "/refund/",
+      "navLabel": "Refunds and cancellations",
+      "role": "legal",
+      "routeArchetype": "legal",
+      "indexPolicy": "noindex",
+      "routeCompositionRequired": true,
+      "compositionIdOrTemplateFamily": "route:/refund/",
+      "coverageMode": "inherited_template",
+      "representativeScreenId": null,
+      "designIrHash": "5d3c41855e27fff3e6a65f87c2cd3ddf4356dbcb830bcaf1da2ddf8084c530b4",
+      "requiredStates": [
+        "ready"
+      ],
+      "requiredActions": [
+        "navigate_document",
+        "return_to_product"
+      ],
+      "copyContractRef": "copy:c3f1b582b87183710f65ca81a0e14c3e37de758eda6be6c520675e77faf15eb5",
+      "verdict": "not_applicable",
+      "publicExposure": true,
+      "lastModified": "2026-12-02"
+    }
+  ],
+  "nav": [
+    {
+      "label": "Audio to Text",
+      "href": "/"
+    },
+    {
+      "label": "Pricing",
+      "href": "/pricing/"
+    },
+    {
+      "label": "Your account",
+      "href": "/account/"
+    }
+  ],
+  "navGroups": [],
+  "navMore": [],
+  "design": {
+    "background": "#daec83",
+    "surface": "#ffffff",
+    "text": "#192419",
+    "accent": "#30542d",
+    "font": "system-ui, sans-serif"
+  },
+  "visual": {
+    "sectionSequence": [],
+    "density": "comfortable",
+    "motion": "subtle",
+    "motionMotifs": [],
+    "typeScale": 1.4,
+    "headingWeight": 650,
+    "headingCase": "none",
+    "contentMeasure": 72,
+    "maxWidth": 1200,
+    "colors": {
+      "background": "#daec83",
+      "surface": "#ffffff",
+      "text": "#192419",
+      "accent": "#30542d",
+      "secondary": "#eff2e8",
+      "gradient": {
+        "angle": 180,
+        "from": "#c6da79",
+        "to": "#a7be69"
+      },
+      "font": "'Public Sans', Arial, sans-serif",
+      "headingFont": "'Manrope', Arial, sans-serif"
+    },
+    "variantDefaults": {},
+    "aestheticDirection": "",
+    "customDialect": {
+      "space": {
+        "related": 0.85,
+        "group": 1.1,
+        "section": 1.2
+      },
+      "textureOpacity": 0
+    },
+    "firstScreenBrief": "",
+    "brandVoice": {
+      "headline": "Check the words against the recording",
+      "lede": "Replay a passage and save the words you corrected without sending your recording away."
+    },
+    "signatureObject": "",
+    "subjectInventory": []
+  },
+  "composition": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "tool",
+          "variant": "时间码定位可编辑原话",
+          "source": "recording",
+          "capability": "transcribe"
+        },
+        {
+          "type": "steps",
+          "source": "review"
+        },
+        {
+          "type": "prose",
+          "source": "save"
+        },
+        {
+          "type": "actions",
+          "source": "return"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "routeCompositions": {
+    "/pricing/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "cards",
+            "source": "plans"
+          },
+          {
+            "type": "table",
+            "source": "compare",
+            "mobilePresentation": "cards"
+          },
+          {
+            "type": "prose",
+            "source": "trust"
+          },
+          {
+            "type": "faq"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/account/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "dataGrid",
+            "source": "usage"
+          },
+          {
+            "type": "actions",
+            "source": "renewal"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/checkout/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "dataGrid",
+            "source": "total"
+          },
+          {
+            "type": "actions"
+          },
+          {
+            "type": "prose",
+            "source": "after"
+          },
+          {
+            "type": "prose",
+            "source": "policy"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/contact/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "actions",
+            "variant": "工作联系表单 data-shipsite-contact"
+          },
+          {
+            "type": "prose",
+            "source": "recordings"
+          },
+          {
+            "type": "prose",
+            "source": "requests"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/privacy/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "prose",
+            "source": "storage"
+          },
+          {
+            "type": "prose",
+            "source": "records"
+          },
+          {
+            "type": "prose",
+            "source": "rights"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/terms/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "prose",
+            "source": "publication"
+          },
+          {
+            "type": "prose",
+            "source": "access"
+          },
+          {
+            "type": "prose",
+            "source": "billing"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/refund/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "actions",
+            "source": "cancel"
+          },
+          {
+            "type": "steps",
+            "source": "request"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    },
+    "/": {
+      "root": {
+        "type": "shell",
+        "children": [
+          {
+            "type": "nav"
+          },
+          {
+            "type": "hero"
+          },
+          {
+            "type": "tool",
+            "variant": "时间码定位可编辑原话",
+            "source": "recording",
+            "capability": "transcribe"
+          },
+          {
+            "type": "steps",
+            "source": "review"
+          },
+          {
+            "type": "prose",
+            "source": "save"
+          },
+          {
+            "type": "actions",
+            "source": "return"
+          },
+          {
+            "type": "footer"
+          }
+        ]
+      }
+    }
+  },
+  "capabilities": [],
+  "toolSpecs": [
+    {
+      "id": "transcribe",
+      "title": "Transcribe",
+      "jtbd": "Transcribe a local English audio recording into timestamped editable segments on the visitor's device, replay the audio from a selected segment, and download the corrected transcript as UTF-8 text preserving line breaks.",
+      "inputs": [
+        {
+          "id": "recording",
+          "kind": "file",
+          "label": "Choose a recording",
+          "required": true,
+          "typical": {
+            "kind": "speech",
+            "profile": "5–30 minute English interview in MP3, WAV, M4A or FLAC"
+          }
+        }
+      ],
+      "output": {
+        "label": "Transcript",
+        "description": "Editable timestamped segments, synchronized original audio and corrected UTF-8 TXT. Stop preserves completed segments. Initial weights approximately 40.85 MB plus runtime; show bytes, then recognized"
+      },
+      "acceptance": [
+        {
+          "id": "local-audio",
+          "given": {},
+          "expect": [],
+          "actions": [
+            {
+              "do": "click",
+              "target": "@primary"
+            },
+            {
+              "do": "wait-for",
+              "target": "[data-decoded]",
+              "attr": "data-decoded",
+              "value": "true",
+              "timeoutMs": 8000
+            },
+            {
+              "do": "click",
+              "target": "Play"
+            },
+            {
+              "do": "expect-audio"
+            }
+          ],
+          "files": {
+            "recording": {
+              "name": "shipsite-test-music.wav",
+              "mimeType": "audio/wav",
+              "base64": "UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="
+            }
+          }
+        }
+      ],
+      "execution": "client",
+      "privacy": "in-browser",
+      "privacyNote": "Load quantized Xenova/whisper-tiny.en only on confirmation. No audio or transcript leaves the device."
+    }
+  ],
+  "runtimeRequirements": {
+    "requiresCapability": true,
+    "requiredCapabilityOperations": [],
+    "toolPromises": [
+      "Transcribe a local English audio recording into timestamped editable segments on the visitor's device, replay the audio from a selected segment, and download the corrected transcript as UTF-8 text preserving line breaks."
+    ],
+    "requiresAuth": true,
+    "requiresBilling": false
+  },
+  "publicSalesAllowed": false,
+  "runtimePrivacy": {
+    "analytics": "aggregate",
+    "requiresConsent": false
+  },
+  "demandSelectionHash": "ccefadc9e5cbfaedad103b9e7054512462cdf10e4cac66196411ece05a2a35b7",
+  "assetPlan": [
+    {
+      "path": "/images/interview.png",
+      "subject": "Interview in progress",
+      "purpose": "",
+      "alt": "Interviewer listening to a guest",
+      "source": "https://images.pexels.com/photos/6954151/pexels-photo-6954151.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "sourcePage": "https://www.pexels.com/photo/female-journalist-having-interview-with-black-woman-6954151/",
+      "license": "pexels-license",
+      "attribution": "George Milton via Pexels",
+      "kind": "decorative",
+      "role": "hero-subject",
+      "route": "/",
+      "sectionId": null,
+      "recordKey": null,
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null,
+      "treatment": ""
+    },
+    {
+      "path": "/images/recording.png",
+      "subject": "Hand holding recorder",
+      "purpose": "",
+      "alt": "A handheld recorder in use",
+      "source": "https://images.pexels.com/photos/11229840/pexels-photo-11229840.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "sourcePage": "https://www.pexels.com/photo/a-person-holding-a-tape-recorder-11229840/",
+      "license": "pexels-license",
+      "attribution": "Hurrah suhail via Pexels",
+      "kind": "decorative",
+      "role": "section-media",
+      "route": "/",
+      "sectionId": "recording",
+      "recordKey": null,
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null,
+      "treatment": ""
+    },
+    {
+      "path": "/images/relisten.png",
+      "subject": "Listener using headphones",
+      "purpose": "",
+      "alt": "A listener wearing headphones at a computer",
+      "source": "https://images.pexels.com/photos/3986929/pexels-photo-3986929.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "sourcePage": "https://www.pexels.com/photo/woman-in-white-crew-neck-t-shirt-and-black-and-white-checkered-pants-3986929/",
+      "license": "pexels-license",
+      "attribution": "Anna Shvets via Pexels",
+      "kind": "decorative",
+      "role": "section-media",
+      "route": "/",
+      "sectionId": "review",
+      "recordKey": null,
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null,
+      "treatment": ""
+    },
+    {
+      "path": "/images/proof.png",
+      "subject": "Reader checking a manuscript",
+      "purpose": "",
+      "alt": "A reader marking a passage on a printed draft",
+      "source": "https://images.pexels.com/photos/7821573/pexels-photo-7821573.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "sourcePage": "https://www.pexels.com/photo/person-holding-a-magnifying-glass-above-a-document-7821573/",
+      "license": "pexels-license",
+      "attribution": "RDNE Stock project via Pexels",
+      "kind": "decorative",
+      "role": "section-media",
+      "route": "/",
+      "sectionId": "save",
+      "recordKey": null,
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null,
+      "treatment": ""
+    },
+    {
+      "path": "/images/entities/minutes-per-month.svg",
+      "subject": "Minutes per month",
+      "purpose": "",
+      "alt": "Minutes per month",
+      "source": "ai-generated-original",
+      "sourcePage": null,
+      "license": "ai-generated-original",
+      "attribution": "",
+      "kind": "decorative",
+      "role": "entity-icon",
+      "route": null,
+      "sectionId": null,
+      "recordKey": "minutes-per-month",
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null
+    },
+    {
+      "path": "/images/entities/minutes-per-recording.svg",
+      "subject": "Minutes per recording",
+      "purpose": "",
+      "alt": "Minutes per recording",
+      "source": "ai-generated-original",
+      "sourcePage": null,
+      "license": "ai-generated-original",
+      "attribution": "",
+      "kind": "decorative",
+      "role": "entity-icon",
+      "route": null,
+      "sectionId": null,
+      "recordKey": "minutes-per-recording",
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null
+    },
+    {
+      "path": "/images/entities/files-per-batch.svg",
+      "subject": "Files per batch",
+      "purpose": "",
+      "alt": "Files per batch",
+      "source": "ai-generated-original",
+      "sourcePage": null,
+      "license": "ai-generated-original",
+      "attribution": "",
+      "kind": "decorative",
+      "role": "entity-icon",
+      "route": null,
+      "sectionId": null,
+      "recordKey": "files-per-batch",
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null
+    },
+    {
+      "path": "/images/entities/download-edited-files-together.svg",
+      "subject": "Download edited files together",
+      "purpose": "",
+      "alt": "Download edited files together",
+      "source": "ai-generated-original",
+      "sourcePage": null,
+      "license": "ai-generated-original",
+      "attribution": "",
+      "kind": "decorative",
+      "role": "entity-icon",
+      "route": null,
+      "sectionId": null,
+      "recordKey": "download-edited-files-together",
+      "generatedSvg": null,
+      "generationPrompt": null,
+      "fallbackQuery": null
+    }
+  ],
+  "recipeCss": ":root{--background:#DAEC83;--surface:#FFFFFF;--text:#192419;--accent:#30542D;--secondary:#EFF2E8}*{box-sizing:border-box}body{margin:0;color:var(--text);background:var(--surface);font:18px/1.55 'Public Sans',Arial,sans-serif}.wrap{max-width:1200px;margin:auto;padding-inline:clamp(16px,4vw,32px)}h1,h2,h3{font-family:Manrope,Arial,sans-serif;text-wrap:balance;line-height:1.08}p,li{text-wrap:pretty;max-width:72ch}button{min-height:48px;padding:8px 20px;border-radius:6px}a{color:inherit} :focus-visible{outline:3px solid #30542D;outline-offset:3px}",
+  "qualityContractVersion": "site-factory-v2.1@2.1.0",
+  "runtimeCapabilityTruth": {
+    "executableCapabilityIds": [
+      "transcribe"
+    ],
+    "authE2E": false,
+    "billingE2E": false,
+    "backendMode": "WORKER_REQUIRED"
+  },
+  "fontLinks": [
+    "https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;700&display=swap",
+    "https://fonts.googleapis.com/css2?family=Manrope:wght@400;700&display=swap"
+  ],
+  "ogImage": "/images/interview.png",
+  "brandLogo": "/brand/logo.svg",
+  "footerGroups": [
+    {
+      "title": "Recordings",
+      "links": [
+        {
+          "label": "Audio to Text",
+          "href": "/"
+        },
+        {
+          "label": "Pricing",
+          "href": "/pricing/"
+        }
+      ]
+    },
+    {
+      "title": "Subscriptions",
+      "links": [
+        {
+          "label": "Your account",
+          "href": "/account/"
+        },
+        {
+          "label": "Checkout",
+          "href": "/checkout/"
+        },
+        {
+          "label": "Contact support",
+          "href": "/contact/"
+        }
+      ]
+    },
+    {
+      "title": "Policies",
+      "links": [
+        {
+          "label": "Privacy policy",
+          "href": "/privacy/"
+        },
+        {
+          "label": "Terms of use",
+          "href": "/terms/"
+        },
+        {
+          "label": "Refunds and cancellations",
+          "href": "/refund/"
+        }
+      ]
+    }
+  ],
+  "footerNote": "Audio to Text is an independent site run by its owner.",
+  "freeFirstLaunch": {
+    "reason": "no_domain",
+    "deferred": [
+      "own_domain",
+      "google_sign_in",
+      "payment_platform"
+    ]
+  }
+}
