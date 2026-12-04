@@ -53,36 +53,6 @@
         "rows": [
           {
             "cells": [
-              "Minutes per month",
-              "120",
-              "600",
-              "2,400"
-            ],
-            "recordKey": "minutes-per-month",
-            "observedAt": "2026-11-29T12:44:13.267Z"
-          },
-          {
-            "cells": [
-              "Minutes per recording",
-              "30",
-              "90",
-              "240"
-            ],
-            "recordKey": "minutes-per-recording",
-            "observedAt": "2026-11-29T12:44:13.267Z"
-          },
-          {
-            "cells": [
-              "Files per batch",
-              "1",
-              "5",
-              "20"
-            ],
-            "recordKey": "files-per-batch",
-            "observedAt": "2026-11-29T12:44:13.267Z"
-          },
-          {
-            "cells": [
               "Download edited files together",
               "No",
               "No",
@@ -108,11 +78,11 @@
     },
     {
       "question": "How do I stop renewal?",
-      "answer": "Cancel in your [account](/account/) before the next charge. Your plan continues until the end of the paid period."
+      "answer": "Contact [support](/contact/) before the next charge. Your plan continues until the end of the paid period."
     },
     {
       "question": "Can I request a refund?",
-      "answer": "You can request one within 14 days of a charge if you haven’t used the allowance it covers. See [refunds and cancellations](/refund/) for how to apply."
+      "answer": "Contact support within 7 days of your first purchase for a full refund if you have not used any paid benefits. Renewals are not eligible. See the [refund policy](/refund/)."
     }
   ],
   "schema": {
@@ -141,7 +111,7 @@
         "name": "Can I request a refund?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "You can request one within 14 days of a charge if you haven’t used the allowance it covers. See refunds and cancellations for how to apply."
+          "text": "Contact support within 7 days of your first purchase for a full refund if you have not used any paid benefits. Renewals are not eligible. See the refund policy."
         }
       }
     ]
