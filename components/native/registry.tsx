@@ -10,4 +10,4 @@ import Contact from "./Contact";
 import Privacy from "./Privacy";
 import Terms from "./Terms";
 import Refund from "./Refund";
-export const nativeRoutes:Record<string,ComponentType<{content:PageContent,route:Route,config:SiteConfig}>>={"/":Home,"/pricing/":Pricing,"/account/":Account,"/checkout/":Checkout,"/contact/":Contact,"/privacy/":Privacy,"/terms/":Terms,"/refund/":Refund};
+export const nativeRoutes:Record<string,ComponentType<{content:PageContent,route:Route,config:SiteConfig}>>={"/":Home,"/pricing/":Pricing,"/checkout/":Checkout,"/contact/":Contact,"/privacy/":Privacy,"/terms/":Terms,"/refund/":Refund};

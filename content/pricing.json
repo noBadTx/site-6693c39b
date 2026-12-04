@@ -108,11 +108,11 @@
     },
     {
       "question": "How do I stop renewal?",
-      "answer": "Cancel in your [account](/account/) before the next charge. Your plan continues until the end of the paid period."
+      "answer": "Cancel through your payment provider before the next charge. Your plan continues until the end of the paid period."
     },
     {
       "question": "Can I request a refund?",
-      "answer": "You can request one within 14 days of a charge if you haven’t used the allowance it covers. See [refunds and cancellations](/refund/) for how to apply."
+      "answer": "You can request one within 7 days of your first purchase if you haven’t used any paid benefits. Renewals do not qualify. See [refunds and cancellations](/refund/) for how to apply."
     }
   ],
   "schema": {
@@ -141,7 +141,7 @@
         "name": "Can I request a refund?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "You can request one within 14 days of a charge if you haven’t used the allowance it covers. See refunds and cancellations for how to apply."
+          "text": "You can request one within 7 days of your first purchase if you haven’t used any paid benefits. Renewals do not qualify. See refunds and cancellations for how to apply."
         }
       }
     ]
