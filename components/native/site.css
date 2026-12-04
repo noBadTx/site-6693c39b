@@ -4,3 +4,7 @@ body{background:#f6f8ef;color:#192419;font:16px/1.55 Arial,sans-serif}.folio{wid
 .folio .desk .primary{min-width:160px}
 .desk button + button{margin-inline-start:8px}
 .desk progress{display:block;width:100%;height:14px;accent-color:#30542d;margin-block:12px}
+.folio.pricing > details > summary{display:flex;align-items:center;gap:.5em;list-style:none}
+.folio.pricing > details > summary::-webkit-details-marker{display:none}
+.folio.pricing > details > summary::after{content:'▸'}
+.folio.pricing > details[open] > summary::after{transform:rotate(90deg)}
