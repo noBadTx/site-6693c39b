@@ -31,7 +31,7 @@ export function createPinnedAssetsFetch(entries, { origin, fetchImpl = fetch, on
     if (!entry) return fetchImpl(url, { ...init, redirect: 'error', credentials: 'omit' });
     const response = await fetchImpl(new URL(entry.compressed.path, origin), { ...init, method: 'GET', redirect: 'error', credentials: 'omit' });
     if (!response.ok || response.status !== 200 || !response.body || response.redirected) throw Error('Media asset unavailable');
-    const compressed = await boundedBytes(response.body, entry.compressed.bytes, init.signal, entry.path.includes("/models/whisper-tiny/") ? onModelRead : undefined);
+    const compressed = await boundedBytes(response.body, entry.compressed.bytes, init.signal, (entry.path.includes("/models/whisper-tiny/") || entry.path.includes("/models/parts/")) ? onModelRead : undefined);
     if (await hash(compressed) !== entry.compressed.sha256) throw Error('Compressed media asset integrity mismatch');
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
     const bytes = await boundedBytes(stream, entry.bytes, init.signal);

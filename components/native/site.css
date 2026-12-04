@@ -3,3 +3,5 @@ body{background:#f6f8ef;color:#192419;font:16px/1.55 Arial,sans-serif}.folio{wid
 
 .folio.pricing > details{margin-inline-start:0;padding-inline-start:0}
 .folio.pricing details summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none}.folio.pricing details summary::-webkit-details-marker{display:none}.folio.pricing details summary::after{content:'+'}.folio.pricing details[open] summary::after{content:'−'}
+
+.desk progress{display:block;width:100%;height:16px;accent-color:#47652b}.desk>button+button{margin-inline-start:10px}.desk .draft:not(:empty){margin-block:12px}.desk>h3{margin-top:24px}
