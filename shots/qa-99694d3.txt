@@ -1,0 +1,119 @@
+1440 [ 0.527649, false ]
+1440 [ 5.77303, false ]
+1440 [ 8.963559, false ]
+1440 [ 11.957432, false ]
+overflow 0
+Interview
+
+Recommended for weekly interviews
+
+$8 for the first month on your first purchase, then $10/month. Returning subscribers pay $10/month.
+
+600 minutes per month · 90 minutes per recording · 5 files per batch
+
+Coming soon
+
+Review Interview pricing
+https://shipsite-site-prj-d7da436d-95d-site-6693c39b-dev.herry-xiang-com.workers.dev/checkout/?plan=interview&period=monthly Skip to content
+Audio to Text
+Pricing
+Support
+Checkout
+
+Paid plans are coming soon. No checkout is available.
+
+Transcribe a recording →
+Due today
+Interview · Monthly
+
+$8 for the first month on your first purchase, then $10/month. Returning subscribers pay $10/month. Prices before tax.
+
+Tax pending until calculated for your billing location. This is a price review only; no payment will be taken.
+
+Compare plans and billing periods
+After payment
+
+Your subscription becomes available after payment is confirmed. If your subscription doesn’t appear, ask about the charge before paying again.
+
+Before you subscribe
+
+Your plan renews until you cancel. Read the cancellation and refund conditions before entering card details at the payment provider’s checkout.
+
+Privacy
+Terms
+Refunds
+Made with ShipSite.ai
+390 [ 0.498667, false ]
+390 [ 5.769426, false ]
+390 [ 8.984217, false ]
+390 [ 11.955319, false ]
+overflow 0
+Interview
+
+Recommended for weekly interviews
+
+$8 for the first month on your first purchase, then $10/month. Returning subscribers pay $10/month.
+
+600 minutes per month · 90 minutes per recording · 5 files per batch
+
+Coming soon
+
+Review Interview pricing
+https://shipsite-site-prj-d7da436d-95d-site-6693c39b-dev.herry-xiang-com.workers.dev/checkout/?plan=interview&period=monthly Skip to content
+Audio to Text
+Pricing
+Support
+Checkout
+
+Paid plans are coming soon. No checkout is available.
+
+Transcribe a recording →
+Due today
+Interview · Monthly
+
+$8 for the first month on your first purchase, then $10/month. Returning subscribers pay $10/month. Prices before tax.
+
+Tax pending until calculated for your billing location. This is a price review only; no payment will be taken.
+
+Compare plans and billing periods
+After payment
+
+Your subscription becomes available after payment is confirmed. If your subscription doesn’t appear, ask about the charge before paying again.
+
+Before you subscribe
+
+Your plan renews until you cancel. Read the cancellation and refund conditions before entering card details at the payment provider’s checkout.
+
+Privacy
+Terms
+Refunds
+Made with ShipSite.ai
+progress [
+  [ 339.30000000004657, 'undefined Loading the English speech model…' ],
+  [
+    1139.3000000000466,
+    'Downloading model · 0.7 MB of 27.4 MB (2%) Loading the English speech model…'
+  ],
+  [
+    1439.3999999999069,
+    'Downloading model · 10.1 MB of 27.4 MB (36%) Loading the English speech model…'
+  ],
+  [
+    1539.3000000000466,
+    'Downloading model · 18.0 MB of 27.4 MB (65%) Loading the English speech model…'
+  ],
+  [
+    2239.3000000000466,
+    'Model downloaded · 27.4 MB of 27.4 MB (100%) Loading the English speech model…'
+  ],
+  [
+    2839.8000000000466,
+    'Model downloaded · 27.4 MB of 27.4 MB (100%) Model ready. Recognizing English speech…'
+  ],
+  [
+    4539.199999999953,
+    'Model downloaded · 27.4 MB of 27.4 MB (100%) Transcript ready. Replay and edit each passage.'
+  ]
+]
+recognized And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.
+export [0:00] And so my fellow Americans ask not what your community can do for you, ask what you can do for your country.

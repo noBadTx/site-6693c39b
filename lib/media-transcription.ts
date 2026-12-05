@@ -26,7 +26,7 @@ export async function transcribe(file:File,o:Options){
  })}
  try{
   o.onStage('Loading the English speech model…');await call('load');
-  o.onStage('Recognizing English speech…');
+  o.onStage('Model ready. Recognizing English speech…');
   if(source){let start=o.resumeFrame;for await(const pcm of source.windows(start,signal)){const end=start+pcm.length,rows=await call('recognize',pcm);signal.throwIfAborted();o.onChunk(rows.map(r=>({...r,start:r.start+start/rate,end:r.end+start/rate})),end,Math.round(seconds*rate));start=end}return}
   if(!buffer)throw Error('Recording unavailable.');
   for(let start=o.resumeFrame;start<buffer.length;){
