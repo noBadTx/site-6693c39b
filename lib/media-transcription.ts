@@ -1,5 +1,5 @@
 export type Segment = {start:number; end:number; text:string};
-type Options = {signal:AbortSignal; maxSeconds:number; resumeFrame:number; streaming?:boolean; beforeRecognize:(seconds:number)=>Promise<void>; onStage:(s:string)=>void; onBytes:(bytes:number)=>void; onChunk:(rows:Segment[],frame:number,total:number)=>void};
+type Options = {signal:AbortSignal; maxSeconds:number; resumeFrame:number; streaming?:boolean; beforeRecognize:(seconds:number)=>Promise<void>; onStage:(s:string)=>void; onBytes:(bytes:number,total:number)=>void; onChunk:(rows:Segment[],frame:number,total:number)=>void};
 const rate=16000;
 // One interval is in flight at a time. A checkpoint is advanced only after
 // its rows have reached the editor, so aborting an inference cannot skip it.
@@ -21,7 +21,7 @@ export async function transcribe(file:File,o:Options){
   function clean(){signal.removeEventListener('abort',abort)}
   if(signal.aborted){abort();return}signal.addEventListener('abort',abort,{once:true});
   worker.onerror=()=>{clean();reject(Error('Speech processing could not start in this browser.'))};
-  worker.onmessage=({data})=>{if(typeof data.bytes==='number'){o.onBytes(data.bytes);return}if(data.id!==id)return;clean();if(data.ok)resolve(data.segments??[]);else reject(Error(data.error||'Speech recognition stopped.'))};
+  worker.onmessage=({data})=>{if(typeof data.bytes==='number'){o.onBytes(data.bytes,data.total);return}if(data.id!==id)return;clean();if(data.ok)resolve(data.segments??[]);else reject(Error(data.error||'Speech recognition stopped.'))};
   worker.postMessage({type,id,audio},audio?[audio.buffer]:[]);
  })}
  try{
