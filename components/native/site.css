@@ -9,3 +9,20 @@ body{background:#f6f8ef;color:#192419;font:16px/1.55 Arial,sans-serif}.folio{wid
 .desk-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr);gap:clamp(24px,3vw,44px);margin-top:20px;align-items:start}.desk-source,.desk-output{min-width:0}.desk-source{display:grid;gap:20px}.desk-source [role=status]:empty{display:none}.folio .desk-output{background:#f3f6ee;border-radius:8px;padding:20px}.folio .desk-output h3{margin:0}.desk .draft{margin:16px 0;max-height:260px}.desk .draft:empty{margin:0 0 20px}.desk .draft>div{padding:4px;margin:0;gap:12px}.desk .draft textarea{min-height:76px;line-height:1.45;resize:vertical}.desk-controls,.desk-player{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.desk-player audio{margin:0;flex:1 1 170px;min-width:0}.folio .desk-upload label{margin-bottom:4px}.folio .desk-upload [data-shipsite-example]{border:0;padding:3px 0;min-height:32px}.desk .model-meter{margin:0}.model-meter progress{appearance:none;border:0;border-radius:8px;overflow:hidden;background:#c5d8cd}.model-meter progress::-webkit-progress-bar{background:#c5d8cd}.model-meter progress::-webkit-progress-value{background:#087053}.model-meter progress::-moz-progress-bar{background:#087053}.desk details{margin-top:24px;margin-bottom:0}@media(max-width:760px){.desk-columns{grid-template-columns:minmax(0,1fr);gap:24px}.folio .desk-output{padding:16px}.desk .draft textarea{min-height:100px}}
 
 .desk .desk-mark{display:inline-block;width:1em;height:1em;vertical-align:-.12em;margin-inline-end:.45em}.desk .draft button,.desk-controls button{min-height:44px}.desk .draft button{white-space:nowrap}
+
+/* Keep the file, transport, run action and editable result in distinct groups. */
+.desk .desk-file-summary{display:flex;align-items:center;flex-wrap:wrap;gap:12px 16px}
+.desk-file-summary span{min-width:0;overflow-wrap:anywhere}
+.desk-source{gap:28px}
+.desk-columns{column-gap:clamp(32px,4vw,56px)}
+.desk-controls,.desk-player{gap:16px}
+.desk .draft{margin-block:20px 24px;scroll-padding:8px}
+.desk .draft>div{gap:16px}
+.desk .draft>div+div{margin-top:16px}
+@media(max-width:760px){
+  .desk-columns{row-gap:32px}
+  .desk .draft{max-height:none;overflow:visible}
+  .desk .draft>div{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:6px}
+  .desk .draft button{justify-self:start}
+  .desk .draft>div+div{margin-top:20px}
+}
