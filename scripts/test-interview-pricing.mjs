@@ -13,7 +13,10 @@ try {
       if (index) await page.getByRole('button', { name: period === 'annual' ? 'Annual' : 'Monthly', exact: true }).click();
       await card.getByText(period === 'monthly' ? offer : '$100 / year', { exact: true }).waitFor({ state: 'visible' });
       const text = await card.innerText();
-      if (period === 'annual') assert.doesNotMatch(text, /first month|\$8\b|\$10\/month/);
+      if (period === 'annual') {
+        assert.match(text, /\$8\.33 \/ month equivalent/);
+        assert.doesNotMatch(text, /first month|\$8(?![\d.])|\$10\/month/);
+      }
       const href = await card.getByRole('link', { name: 'Review Interview pricing' }).getAttribute('href');
       assert.equal(href, `/checkout/?plan=interview&period=${period}`);
       console.log({ width, period, text, href });
