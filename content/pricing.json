@@ -1,8 +1,8 @@
 {
-  "title": "Pricing | Audio to Text",
-  "description": "Compare Free, Interview and Studio pricing for individual recordings, weekly interviews or a backlog of files.",
-  "h1": "Pricing",
-  "heroText": "Transcribe for free on your device. Interview and Studio plans are coming soon.",
+  "title": "Audio Transcription Pricing: Free & Paid Plans | Audio to Text",
+  "description": "Compare free on-device audio transcription with upcoming paid plans. See monthly prices, recording limits, and how many files each plan can handle.",
+  "h1": "Audio Transcription Pricing",
+  "heroText": "Transcribe audio for free on your device without an account. If you regularly record longer interviews or need to process several files at once, compare the recording and batch limits of the upcoming paid plans below.",
   "ctas": [
     {
       "label": "Try Free",
@@ -41,7 +41,7 @@
     {
       "id": "compare",
       "title": "Recording limits",
-      "body": "",
+      "body": "Check your longest recording first, then add up the minutes you expect to transcribe this month.",
       "table": {
         "caption": "Capacity by plan",
         "columns": [
@@ -108,7 +108,7 @@
     },
     {
       "question": "How do I stop renewal?",
-      "answer": "Paid plans are coming soon. Your plan continues until the end of the paid period."
+      "answer": "Free has no subscription to cancel. When paid plans launch, cancel before renewal to keep access through the end of the paid period."
     },
     {
       "question": "Can I request a refund?",
@@ -133,7 +133,7 @@
         "name": "How do I stop renewal?",
         "acceptedAnswer": {
           "@type": "Answer",
-          "text": "Cancel in your account before the next charge. Your plan continues until the end of the paid period."
+          "text": "Free has no subscription to cancel. When paid plans launch, cancel before renewal to keep access through the end of the paid period."
         }
       },
       {

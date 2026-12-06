@@ -47,8 +47,8 @@
     {
       "path": "/pricing/",
       "contentKey": "pricing",
-      "title": "Pricing | Audio to Text",
-      "description": "Compare Free, Interview and Studio pricing for individual recordings, weekly interviews or a backlog of files.",
+      "title": "Audio Transcription Pricing: Free & Paid Plans | Audio to Text",
+      "description": "Compare free on-device audio transcription with upcoming paid plans. See monthly prices, recording limits, and how many files each plan can handle.",
       "index": true,
       "canonical": "/pricing/",
       "navLabel": "Pricing",
@@ -71,7 +71,7 @@
       "copyContractRef": "copy:ee4160b72641ce08de1e4404cac4492dbe7b2de98fd79e9fa9b9a6d29e318230",
       "verdict": "not_applicable",
       "publicExposure": true,
-      "lastModified": "2026-12-02"
+      "lastModified": "2026-12-06"
     },
     {
       "path": "/checkout/",
@@ -811,5 +811,6 @@
       "google_sign_in",
       "payment_platform"
     ]
-  }
+  },
+  "attribution": false
 }

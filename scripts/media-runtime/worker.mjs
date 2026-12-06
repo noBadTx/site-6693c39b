@@ -7,8 +7,10 @@ import {createPinnedAssetsFetch} from './pinned-assets-fetch.mjs';
 import compressedAssets from './compressed-assets.mjs';
 env.allowRemoteModels=false;env.allowLocalModels=true;env.localModelPath='/__shipsite/media/models/';
 env.useBrowserCache=false;env.useWasmCache=false;
+const total=compressedAssets.reduce((n,e)=>n+e.compressed.bytes,0);
+const received=new Map();
 let bytes=0, reported=0;
-const assetFetch=createPinnedAssetsFetch(compressedAssets,{origin:self.location.origin,fetchImpl:fetch,onModelRead:n=>{bytes+=n;if(bytes-reported>=131072){reported=bytes;self.postMessage({bytes})}}});
+const assetFetch=createPinnedAssetsFetch(compressedAssets,{origin:self.location.origin,fetchImpl:fetch,onAssetRead:(_n,path,offset)=>{const previous=received.get(path)||0;if(offset<=previous)return;received.set(path,offset);bytes+=offset-previous;if(!reported||bytes===total||bytes-reported>=65536){reported=bytes;self.postMessage({bytes,total})}}});
 env.fetch=createPinnedModelFetch(modelParts,{origin:self.location.origin,fetchImpl:assetFetch});
 env.backends.onnx.wasm.numThreads=1;
 env.backends.onnx.wasm.wasmPaths={mjs:'/__shipsite/media/ort-wasm-simd-threaded.asyncify.mjs',wasm:'/__shipsite/media/ort-wasm-simd-threaded.asyncify.wasm'};
@@ -39,7 +41,7 @@ self.onmessage=async ({data})=>{
    transcriber=await pipeline('automatic-speech-recognition','whisper-tiny',{device:'wasm',dtype:'q8',local_files_only:true,session_options:{graphOptimizationLevel:'disabled'}});
    const vadBytes=new Uint8Array(await (await assetFetch('/__shipsite/media/models/vad/silero_vad.onnx')).arrayBuffer());
    vad=await ort.InferenceSession.create(vadBytes,{executionProviders:['wasm'],graphOptimizationLevel:'disabled'});
-   self.postMessage({bytes});self.postMessage({id:data.id,ok:true,type:'loaded',durationMs:performance.now()-start});return;
+   self.postMessage({bytes,total});self.postMessage({id:data.id,ok:true,type:'loaded',durationMs:performance.now()-start});return;
   }
   if(!transcriber)throw Error('Model is not loaded');
   // The caller transfers a single bounded interval, not the whole recording.
