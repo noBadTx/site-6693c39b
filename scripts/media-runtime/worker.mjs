@@ -49,7 +49,8 @@ self.onmessage=async ({data})=>{
   const duration=data.audio.length/16000;
   const speech=await speechEvidence(data.audio);
   if(!speech.detected){self.postMessage({id:data.id,ok:true,segments:[]});return;}
-  const result=await transcriber(data.audio,{return_timestamps:true,max_new_tokens:256});
+  if(!['en','zh','es','fr'].includes(data.language))throw Error('Unsupported recording language');
+  const result=await transcriber(data.audio,{language:data.language,task:'transcribe',return_timestamps:true,max_new_tokens:256});
   const chunks=Array.isArray(result.chunks)?result.chunks:[];
   const segments=chunks.flatMap((c,i)=>{
    const text=String(c.text||'').trim();const a=c.timestamp?.[0],b=c.timestamp?.[1]??chunks[i+1]?.timestamp?.[0]??duration;

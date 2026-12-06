@@ -1,8 +1,8 @@
 {
-  "title": "Audio to Text — Free English Recording Transcription",
-  "description": "Convert English audio to text for free on your device. Replay a passage, correct the words and download your transcript without signing in.",
-  "h1": "Transcribe English audio to text",
-  "heroText": "Choose a recording to transcribe for free, without an account. The speech model downloads to your device. Your recording stays here.",
+  "title": "Audio to Text — Free Recording Transcription",
+  "description": "Convert microphone recordings and audio files to text for free on your device. Replay a passage, correct the words and download your transcript without signing in.",
+  "h1": "Transcribe audio to text",
+  "heroText": "Upload audio or record with your microphone, then transcribe for free without an account. The speech model downloads to your device. Your recording stays here.",
   "ctas": [
     {
       "label": "Transcribe my recording",

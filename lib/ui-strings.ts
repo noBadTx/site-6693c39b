@@ -17,8 +17,29 @@
 
 /** Every string the site's code uses, in the primary language. */
 const primary = {
-  // toolStart: "Start",
-  // toolErrorTooLarge: "This file is over {limit}. Trim it or pick a smaller one.",
+  recordingLanguage: 'Recording language',
+  speechEnglish: 'English',
+  speechMandarin: 'Mandarin Chinese',
+  speechSpanish: 'Spanish',
+  speechFrench: 'French',
+  speechScope: 'Choose the language spoken in your file or microphone recording. Transcription does not translate.',
+  microphoneStart: 'Record with microphone',
+  microphoneStop: 'Stop recording',
+  microphoneCancel: 'Cancel microphone request',
+  microphoneRequesting: 'Allow microphone access in your browser to start recording.',
+  microphoneRecording: 'Recording from your microphone…',
+  microphoneReady: 'Recording ready to play or transcribe.',
+  microphoneDenied: 'Microphone access was not granted. Allow access in your browser settings, or upload a recording.',
+  microphoneUnavailable: 'Microphone recording is unavailable. Check that a microphone is connected and not in use, or upload a recording.',
+  microphoneEmpty: 'Nothing was recorded. Try again, or upload a recording.',
+  microphoneFinishing: 'Preparing your microphone recording…',
+  microphoneReplace: 'Replace the current transcript? Copy or download your edits first.',
+  microphoneFile: 'Microphone recording',
+  loadingSpeech: 'Loading the speech model…',
+  recognizingSpeech: 'Recognizing {language} speech…',
+  noSpeech: 'No speech was recognized. Check the playback and recording language.',
+  changeLanguage: 'Change language and start a new draft? Copy or download your current edits first.',
+  modelSizeHint: 'First use downloads about {size} MB.',
 } satisfies Record<string, string>;
 
 export type UiStringKey = keyof typeof primary;

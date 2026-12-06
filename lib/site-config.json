@@ -1,6 +1,6 @@
 {
   "title": "Audio to Text",
-  "description": "Transcribe an English recording on your device, replay a quotation, and save your corrected transcript without signing in.",
+  "description": "Transcribe an audio file or microphone recording on your device, replay a quotation, and save your corrected transcript without signing in.",
   "brandName": "Audio to Text",
   "domain": "site-6693c39b.shipsite-preview.dev",
   "language": "en",
@@ -9,8 +9,8 @@
     {
       "path": "/",
       "contentKey": "home",
-      "title": "Audio to Text — Free English Recording Transcription",
-      "description": "Convert English audio to text for free on your device. Replay a passage, correct the words and download your transcript without signing in.",
+      "title": "Audio to Text — Free Recording Transcription",
+      "description": "Convert microphone recordings and audio files to text for free on your device. Replay a passage, correct the words and download your transcript without signing in.",
       "index": true,
       "canonical": "/",
       "navLabel": "Audio to Text",
@@ -521,7 +521,7 @@
     {
       "id": "transcribe",
       "title": "Transcribe",
-      "jtbd": "Transcribe a local English audio recording into timestamped editable segments on the visitor's device, replay the audio from a selected segment, and download the corrected transcript as UTF-8 text preserving line breaks.",
+      "jtbd": "Transcribe an uploaded or microphone recording in its original language into timestamped editable segments on the visitor's device, replay the audio from a selected segment, and download the corrected transcript as UTF-8 text preserving line breaks.",
       "inputs": [
         {
           "id": "recording",
@@ -581,7 +581,7 @@
     "requiresCapability": true,
     "requiredCapabilityOperations": [],
     "toolPromises": [
-      "Transcribe a local English audio recording into timestamped editable segments on the visitor's device, replay the audio from a selected segment, and download the corrected transcript as UTF-8 text preserving line breaks."
+      "Transcribe an uploaded or microphone recording in its original language into timestamped editable segments on the visitor's device, replay the audio from a selected segment, and download the corrected transcript as UTF-8 text preserving line breaks."
     ],
     "requiresAuth": true,
     "requiresBilling": false
@@ -804,6 +804,7 @@
     }
   ],
   "footerNote": "Audio to Text is an independent site run by its owner.",
+  "attribution": false,
   "freeFirstLaunch": {
     "reason": "no_domain",
     "deferred": [
@@ -811,6 +812,5 @@
       "google_sign_in",
       "payment_platform"
     ]
-  },
-  "attribution": false
+  }
 }
