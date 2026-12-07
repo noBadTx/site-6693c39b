@@ -1,5 +1,6 @@
 'use client';
 import {useState} from 'react';
+import {reportSiteEvent} from '@/lib/site-events';
 import {plans,type Period,type Tier} from '@/lib/allowances';
 import {Head,Section,FAQ,type Props} from './Parts';
 
@@ -19,7 +20,7 @@ function PlanCard({tier,period}:{tier:Tier;period:Period}) {
       <p><b>${plan.annual} / year</b> billed annually. Save {Math.round(100*(1-plan.annual/(plan.monthly*12)))}% over regular monthly billing.</p>
     </> : tier==='interview' ? <p><strong>${plans.interview.intro_monthly}</strong> for the first month on your first purchase, then ${plan.monthly}/month. Returning subscribers pay ${plan.monthly}/month.</p> : <><strong>${plan.monthly}</strong>{paid?' / month':''}</>}</div>
     <ul>{workloads[tier].features.map(item=><li key={item}>{item}</li>)}</ul>
-    {paid?<a href={'/checkout/?plan='+tier+'&period='+period}>Review {plan.name} pricing</a>:<a href="/">Try Free</a>}
+    {paid?<a onClick={()=>reportSiteEvent('offer_view',{plan:tier,period})} href={'/checkout/?plan='+tier+'&period='+period}>Review {plan.name} pricing</a>:<a href="/">Try Free</a>}
   </article>;
 }
 

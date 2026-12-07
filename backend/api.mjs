@@ -1,10 +1,12 @@
 import {entitlementRoute} from './entitlements.mjs';
 import {auth} from "./auth.mjs";
+import {events} from './events.mjs';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 const fail=(error,status)=>json({error},status);
 export async function api(req,env,url){
  const p=url.pathname,m=req.method;
  if(m==='POST' && req.headers.get('Origin') && req.headers.get('Origin')!==url.origin)return fail('invalid_origin',403);
+ if(p==='/api/_site/events')return events(req,env);
  if(p.startsWith('/api/auth/'))return auth(req,env,url);
  if(['/api/pay/plan','/api/pay/manage','/api/usage','/api/usage/reserve','/api/usage/settle','/api/usage/bundle'].includes(p))return entitlementRoute(req,env,url);
  if(p.startsWith('/api/pay/'))return fail('payments_not_connected',503);
