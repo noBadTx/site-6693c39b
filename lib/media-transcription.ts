@@ -1,6 +1,27 @@
+import {uiStringsFor} from './ui-strings';
+export const speechLanguages = {en:'speechEnglish',zh:'speechMandarin',es:'speechSpanish',fr:'speechFrench'} as const;
+export type SpeechLanguage = keyof typeof speechLanguages;
+const ui = uiStringsFor('en');
 export type Segment = {start:number; end:number; text:string};
-type Options = {signal:AbortSignal; maxSeconds:number; resumeFrame:number; streaming?:boolean; beforeRecognize:(seconds:number)=>Promise<void>; onStage:(s:string)=>void; onBytes:(bytes:number)=>void; onChunk:(rows:Segment[],frame:number,total:number)=>void};
+type Options = {language:SpeechLanguage; signal:AbortSignal; maxSeconds:number; resumeFrame:number; streaming?:boolean; beforeRecognize:(seconds:number)=>Promise<void>; onStage:(s:string)=>void; onBytes:(bytes:number,total:number)=>void; onChunk:(rows:Segment[],frame:number,total:number)=>void};
 const rate=16000;
+
+function monoWindow(buffer:AudioBuffer,start:number,end:number){
+ const channels=Array.from({length:buffer.numberOfChannels},(_,i)=>buffer.getChannelData(i));
+ const pcm=new Float32Array(end-start);
+ if(channels.length===1){pcm.set(channels[0].subarray(start,end));return pcm}
+ let mixedEnergy=0,strongestEnergy=0,strongest=channels[0];
+ for(const ch of channels){
+  let energy=0;
+  for(let i=0;i<pcm.length;i++){const sample=ch[start+i];pcm[i]+=sample/channels.length;energy+=sample*sample}
+  if(energy>strongestEnergy){strongestEnergy=energy;strongest=ch}
+ }
+ for(const sample of pcm)mixedEnergy+=sample*sample;
+ // An inverted or phase-shifted channel can erase otherwise clear speech.
+ // Only bypass the normal mix after a substantial loss from cancellation.
+ if(mixedEnergy*channels.length**2<strongestEnergy*0.1)pcm.set(strongest.subarray(start,end));
+ return pcm;
+}
 // One interval is in flight at a time. A checkpoint is advanced only after
 // its rows have reached the editor, so aborting an inference cannot skip it.
 export async function transcribe(file:File,o:Options){
@@ -21,19 +42,19 @@ export async function transcribe(file:File,o:Options){
   function clean(){signal.removeEventListener('abort',abort)}
   if(signal.aborted){abort();return}signal.addEventListener('abort',abort,{once:true});
   worker.onerror=()=>{clean();reject(Error('Speech processing could not start in this browser.'))};
-  worker.onmessage=({data})=>{if(typeof data.bytes==='number'){o.onBytes(data.bytes);return}if(data.id!==id)return;clean();if(data.ok)resolve(data.segments??[]);else reject(Error(data.error||'Speech recognition stopped.'))};
-  worker.postMessage({type,id,audio},audio?[audio.buffer]:[]);
+  worker.onmessage=({data})=>{if(typeof data.bytes==='number'){o.onBytes(data.bytes,data.total);return}if(data.id!==id)return;clean();if(data.ok)resolve(data.segments??[]);else reject(Error(data.error||'Speech recognition stopped.'))};
+  worker.postMessage({type,id,audio,language:o.language},audio?[audio.buffer]:[]);
  })}
  try{
-  o.onStage('Loading the English speech model…');await call('load');
-  o.onStage('Recognizing English speech…');
+  o.onStage(ui.loadingSpeech);await call('load');
+  o.onStage(ui.recognizingSpeech.replace('{language}',ui[speechLanguages[o.language]]));
   if(source){let start=o.resumeFrame;for await(const pcm of source.windows(start,signal)){const end=start+pcm.length,rows=await call('recognize',pcm);signal.throwIfAborted();o.onChunk(rows.map(r=>({...r,start:r.start+start/rate,end:r.end+start/rate})),end,Math.round(seconds*rate));start=end}return}
   if(!buffer)throw Error('Recording unavailable.');
   for(let start=o.resumeFrame;start<buffer.length;){
    signal.throwIfAborted();let end=Math.min(start+16*rate,buffer.length);
    // Prefer a quiet boundary in the final two seconds, without dropping samples.
    if(end<buffer.length){const ch=buffer.getChannelData(0);let best=Infinity,cut=end;for(let i=end-2*rate;i+320<=end;i+=320){let energy=0;for(let j=i;j<i+320;j++)energy+=ch[j]*ch[j];if(energy<best){best=energy;cut=i+160}}end=cut}
-   const pcm=new Float32Array(end-start);for(let c=0;c<buffer.numberOfChannels;c++){const ch=buffer.getChannelData(c);for(let i=0;i<pcm.length;i++)pcm[i]+=ch[start+i]/buffer.numberOfChannels}
+   const pcm=monoWindow(buffer,start,end);
    const rows=await call('recognize',pcm);signal.throwIfAborted();o.onChunk(rows.map(r=>({...r,start:r.start+start/rate,end:r.end+start/rate})),end,buffer.length);start=end;
   }
  }finally{worker.terminate()}

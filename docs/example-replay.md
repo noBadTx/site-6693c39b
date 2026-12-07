@@ -8,7 +8,6 @@ On `/`, choose **Try an example recording → Open corrected transcript**. Chrom
 |---:|---:|---|
 |0.43|5.36|“Mrs. Allen,” said Catherine the next morning, “will there be any harm in my calling on Miss Tilney today?|
 |5.69|8.20|I shall not be easy till I have explained everything.”|
-|8.90|11.75|“Go, by all means, my dear; only put on a white gown;|
-|11.89|13.52|Miss Tilney always wears white.”|
+|8.90|13.52|“Go, by all means, my dear; only put on a white gown; Miss Tilney always wears white.”|
 
 For the replacement check, download [the whisper.cpp JFK speech sample](https://raw.githubusercontent.com/ggml-org/whisper.cpp/master/samples/jfk.wav), save it as `Northanger Abbey.wav`, select **Replace**, choose that file, then **Transcribe**. On the same page Chromium showed **Transcript**, not **Corrected example transcript**. The only passage read: “And so my fellow Americans ask not what your country can do for you, ask what you can do for your country.” No Austen dialogue remained.

@@ -8,7 +8,7 @@ async function boundedBytes(stream, expected, signal, onRead) {
       signal?.throwIfAborted();
       const chunk = await reader.read(); if (chunk.done) break;
       if (offset + chunk.value.length > expected) throw Error('Media asset oversized');
-      bytes.set(chunk.value, offset); offset += chunk.value.length; onRead?.(chunk.value.length);
+      bytes.set(chunk.value, offset); offset += chunk.value.length; onRead?.(chunk.value.length, offset);
     }
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
   if (offset !== expected) throw Error('Media asset size mismatch');
@@ -16,7 +16,7 @@ async function boundedBytes(stream, expected, signal, onRead) {
 }
 
 /** Compressed files stay ordinary static assets; decompression never needs a proxy or relaxed CSP. */
-export function createPinnedAssetsFetch(entries, { origin, fetchImpl = fetch, onModelRead } = {}) {
+export function createPinnedAssetsFetch(entries, { origin, fetchImpl = fetch, onAssetRead } = {}) {
   if (!origin || new URL(origin).origin !== origin || !Array.isArray(entries)) throw Error('Invalid media asset manifest');
   const resources = new Map();
   for (const entry of entries) {
@@ -31,7 +31,7 @@ export function createPinnedAssetsFetch(entries, { origin, fetchImpl = fetch, on
     if (!entry) return fetchImpl(url, { ...init, redirect: 'error', credentials: 'omit' });
     const response = await fetchImpl(new URL(entry.compressed.path, origin), { ...init, method: 'GET', redirect: 'error', credentials: 'omit' });
     if (!response.ok || response.status !== 200 || !response.body || response.redirected) throw Error('Media asset unavailable');
-    const compressed = await boundedBytes(response.body, entry.compressed.bytes, init.signal, entry.path.includes("/models/whisper-tiny/") ? onModelRead : undefined);
+    const compressed = await boundedBytes(response.body, entry.compressed.bytes, init.signal, (n, offset) => onAssetRead?.(n, entry.path, offset));
     if (await hash(compressed) !== entry.compressed.sha256) throw Error('Compressed media asset integrity mismatch');
     const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
     const bytes = await boundedBytes(stream, entry.bytes, init.signal);

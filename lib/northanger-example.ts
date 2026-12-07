@@ -8,7 +8,6 @@ export const exampleRecording = {
   cues: [
     {start: 0.43, end: 5.36, text: '“Mrs. Allen,” said Catherine the next morning, “will there be any harm in my calling on Miss Tilney today?'},
     {start: 5.69, end: 8.20, text: 'I shall not be easy till I have explained everything.”'},
-    {start: 8.90, end: 11.75, text: '“Go, by all means, my dear; only put on a white gown;'},
-    {start: 11.89, end: 13.52, text: 'Miss Tilney always wears white.”'},
+    {start: 8.90, end: 13.52, text: '“Go, by all means, my dear; only put on a white gown; Miss Tilney always wears white.”'},
   ] satisfies Segment[],
 };
