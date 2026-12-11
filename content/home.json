@@ -14,7 +14,21 @@
     {
       "id": "recording",
       "title": "Start with one recording",
-      "body": "Free includes 120 minutes per month, one recording at a time, up to 30 minutes each. For a longer interview or several files to review together, [compare recording limits](/pricing/)."
+      "body": "Free includes 120 minutes per month, one recording at a time, up to 30 minutes each. For a longer interview or several files to review together, [compare recording limits](/pricing/).",
+      "items": [
+        {
+          "title": "Use an existing audio file",
+          "body": "Under Choose a recording, select an MP3, WAV, M4A or FLAC file from your device. Set Recording language to the language spoken in the audio, then select Transcribe."
+        },
+        {
+          "title": "Record with your microphone",
+          "body": "Select Record with microphone and allow microphone access when your browser asks. Speak once recording starts. When you’re done, select Stop recording. The recording will load in the desk. Choose the spoken language, then select Transcribe."
+        },
+        {
+          "title": "Check how clearly you can hear the words",
+          "body": "Move away from background noise like a fan or an open window. If your voice is quiet, move closer to the microphone. Before making the full recording, record a few seconds at your normal speaking volume, stop, and select Play. If the words are hard to hear, adjust your position and try another short test."
+        }
+      ]
     },
     {
       "id": "review",
