@@ -133,7 +133,7 @@
       "path": "/privacy/",
       "contentKey": "privacy",
       "title": "Privacy Policy | Audio to Text",
-      "description": "See what stays on your device and what information Audio to Text handles for subscriptions, support and site operations.",
+      "description": "Learn what stays on your device when you transcribe audio, how downloaded transcripts are stored, and what information Audio to Text handles separately.",
       "index": false,
       "canonical": "/privacy/",
       "navLabel": "Privacy policy",
@@ -155,7 +155,7 @@
       "copyContractRef": "copy:7a52a87a0b33b7a7650d297c74dc97340ba744477236a6a3b3cefe91d1c6ed98",
       "verdict": "not_applicable",
       "publicExposure": true,
-      "lastModified": "2026-12-02"
+      "lastModified": "2026-12-08"
     },
     {
       "path": "/terms/",
