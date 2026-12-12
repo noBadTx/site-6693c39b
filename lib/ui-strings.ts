@@ -17,7 +17,12 @@
 
 /** Every string the site's code uses, in the primary language. */
 const primary = {
-  recordingLanguage: 'Recording language',
+  sourceLabel: 'Audio source',
+  fileSource: 'Audio file',
+  micSource: 'Microphone',
+  changeSource: 'Switch sources and discard this recording and its draft?',
+  emptyTranscript: 'Your editable passages will appear here.',
+  recordingLanguage: 'Spoken language',
   speechEnglish: 'English',
   speechMandarin: 'Mandarin Chinese',
   speechSpanish: 'Spanish',

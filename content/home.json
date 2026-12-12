@@ -22,7 +22,7 @@
         },
         {
           "title": "Record with your microphone",
-          "body": "Select Record with microphone and allow microphone access when your browser asks. Speak once recording starts. When you’re done, select Stop recording. The recording will load in the desk. Choose the spoken language, then select Transcribe."
+          "body": "Choose Microphone under Audio source, then select Record with microphone. Allow microphone access when your browser asks. Speak once recording starts. When you’re done, select Stop recording. The recording will load in the desk. Choose the spoken language, then select Transcribe."
         },
         {
           "title": "Check how clearly you can hear the words",
