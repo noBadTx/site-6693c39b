@@ -17,9 +17,9 @@ try {
         assert.match(text, /\$8\.33 \/ month equivalent/);
         assert.doesNotMatch(text, /first month|\$8(?![\d.])|\$10\/month/);
       }
-      const href = await card.getByRole('link', { name: 'Review Interview pricing' }).getAttribute('href');
-      assert.equal(href, `/checkout/?plan=interview&period=${period}`);
-      console.log({ width, period, text, href });
+      assert.match(text, /Coming soon/i);
+      assert.equal(await page.locator('[data-shipsite-checkout], [data-shipsite-google-login], a[href^="/checkout"], a[href^="/api/pay"], a[href^="/api/auth"]').count(), 0);
+      console.log({ width, period, text });
     }
     await context.close();
   }

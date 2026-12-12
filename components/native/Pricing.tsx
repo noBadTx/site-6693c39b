@@ -20,7 +20,7 @@ function PlanCard({tier,period}:{tier:Tier;period:Period}) {
       <p><b>${plan.annual} / year</b> billed annually. Save {Math.round(100*(1-plan.annual/(plan.monthly*12)))}% over regular monthly billing.</p>
     </> : tier==='interview' ? <p><strong>${plans.interview.intro_monthly}</strong> for the first month on your first purchase, then ${plan.monthly}/month. Returning subscribers pay ${plan.monthly}/month.</p> : <><strong>${plan.monthly}</strong>{paid?' / month':''}</>}</div>
     <ul>{workloads[tier].features.map(item=><li key={item}>{item}</li>)}</ul>
-    {paid?<a onClick={()=>reportSiteEvent('offer_view',{plan:tier,period})} href={'/checkout/?plan='+tier+'&period='+period}>Review {plan.name} pricing</a>:<a href="/">Try Free</a>}
+    {paid?<details onToggle={e=>{if(e.currentTarget.open)reportSiteEvent('offer_view',{plan:tier,period})}}><summary>About {plan.name}</summary><p>Coming soon. You can transcribe for free on this device without an account.</p></details>:<a href="/">Try Free</a>}
   </article>;
 }
 

@@ -21,8 +21,7 @@ export function reportSiteEvent(name: EventName, props: Props = {}) {
   void fetch('/api/_site/events', {method: 'POST', credentials: 'omit', headers: {'content-type': 'application/json'}, body, keepalive: true})
     .then(response => response.body?.cancel()).catch(() => {});
   if (process.env.NEXT_PUBLIC_BUILD_ENV !== 'production' || !analyticsTags || !Object.keys(analyticsTags).length) return;
-  // GA4 config already sends the initial page view.
-  if (name !== 'page_view') w.gtag?.('event', name, props);
+  w.gtag?.('event', name, props);
   w.plausible?.(name, {props});
   w.clarity?.('event', name);
   w.clarity?.('set', 'funnel_step', name);

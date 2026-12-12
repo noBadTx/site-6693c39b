@@ -77,7 +77,7 @@
       "path": "/checkout/",
       "contentKey": "checkout",
       "title": "Checkout | Audio to Text",
-      "description": "Review the charge due today, applicable tax and recurring price before paying for your subscription.",
+      "description": "Paid plans are coming soon. Transcribe for free on your device without an account.",
       "index": false,
       "canonical": "/checkout/",
       "navLabel": "Checkout",
@@ -776,10 +776,6 @@
       "title": "Subscriptions",
       "links": [
         {
-          "label": "Checkout",
-          "href": "/checkout/"
-        },
-        {
           "label": "Contact support",
           "href": "/contact/"
         }
@@ -814,6 +810,10 @@
     ]
   },
   "analyticsTags": {
-    "ga4": "G-QVCNERXR5G"
+    "ga4": "G-QVCNERXR5G",
+    "plausible": {
+      "src": "https://plausible.shipsolo.io/js/script.js",
+      "domain": "audio2text.co"
+    }
   }
 }
