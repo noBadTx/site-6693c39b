@@ -35,3 +35,7 @@ body{background:#f6f8ef;color:#192419;font:16px/1.55 Arial,sans-serif}.folio{dis
 .home .source-choice legend{padding:0;font-weight:700;margin-bottom:8px}
 .home .source-choice label{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;color:#30542d;text-decoration:underline;cursor:pointer}
 .home .source-choice input[type=radio]{width:auto;min-height:0;margin:0;accent-color:#365d30}
+.folio nav .nav-options{position:relative}
+.nav-options > div{position:absolute;right:0;z-index:3;display:grid;background:white;border:1px solid #abb4a0;border-radius:6px}
+.nav-options > div a{padding:10px 20px}
+.folio th[scope=row]{background:#e8eedb;color:#30542d;vertical-align:top}
