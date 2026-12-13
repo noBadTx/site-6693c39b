@@ -1,3 +1,4 @@
+import { AnalyticsTags } from "../components/AnalyticsTags";
 // Importing globals.css is what pulls the Tailwind theme into Next's CSS
 // pipeline (compiled, hashed, and linked into the document head). PageRenderer
 // owns <html>/<head>, but Next 16 hoists imported stylesheets into the
@@ -11,5 +12,5 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <>{children}<AnalyticsTags /></>;
 }

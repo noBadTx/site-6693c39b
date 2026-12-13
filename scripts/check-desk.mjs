@@ -9,7 +9,7 @@ for (const token of ['source-choice','type="radio"','name="audio-source"',"('fil
 assert.doesNotMatch(desk + read('content/home.json'), /exampleRecording|exampleFile|loadExample|northanger|try an example recording/i);
 for (const path of ['lib/northanger-example.ts','public/examples/northanger-abbey.wav']) assert.ok(!existsSync(path),path);
 assert.match(read('components/native/site.css'), /\.source-choice/);
-assert.match(read('components/PageRenderer.tsx'), /<AnalyticsTags/);
+assert.match(read('app/layout.tsx'), /<AnalyticsTags/);
 assert.equal(JSON.parse(read('lib/site-config.json')).contactEmail, 'hello@audio2text.co');
 assert.match(read('wrangler.toml').split('[env.production.vars]')[1] || '', /NEXT_PUBLIC_SITE_URL\s*=\s*"https:\/\/audio2text\.co"/);
 // A source-only check misses a stale route mapping or an older exported page.
