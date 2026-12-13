@@ -8,13 +8,13 @@ One line per entry: `- date · what — why: reason (from where)`.
 An owner decision that relays your words reads `- date · intent — owner's words: "…" — examples, not rules: … — why: …`: your words kept verbatim, the intent in one sentence, and what you named only as an example.
 
 ## Owner decisions
+- 2026-12-13 · 后续配置与源码变更均须复核工具区单选、无示例、结果后导出，不继承旧工具区。 — owner's words: "上传文件/麦克风同组单选，默认文件，只显示所选输入，双向切换清理旧输入，保护录音与转写中的任务。2 删除示例入口及相关功能。3 无结果时完全隐藏 Copy/Download TXT，有结果后可用。" (from dijiang:turn_a0e38d1cbd5345658185)
 - 2026-11-30 · 本站实现时可参考 https://soundtools.io/speech-to-text/；具体借鉴哪一部分尚未指定。 — owner's words: "实现可参考下这个竞品 https://soundtools.io/speech-to-text/" — examples, not rules: https://soundtools.io/speech-to-text/ (from dijiang:turn_e2618beb011f4578b80c)
 
 ## Never do
-_(none yet)_
+- 2026-12-13 · 配置变更前后均核对候选树包含 scripts/check-desk.mjs 并运行它；缺失时先比较工具区历史，不能默认配置版是最新功能。 — why: 邮箱版 3ead17d 继承 9e8f09e，跳过 8863ae9 的单选与 9c464d7 的访谈文案。 (from run_7183525d-fb1)
 
 ## Product decisions
-- 2026-12-06 · Keep the sample recording attribution on the existing Support page, not in the home transcription tool; retain the example audio and playback. — why: The owner explicitly removed the example credit disclosure from the tool while preserving required licensing credit. (from run_44a0854e-93f)
 - 2026-12-05 · Maker chose build: Patch the active Pricing.tsx card, not a generic section or hidden copy. For Interview Monthly render visible terms from plans.interview.intro_monthly and plans — why: The fresh signed-out replay on ver_eb5116fb-7a8 finds the Interview card at $10/month only, and QA's source read shows the active Pricing.tsx reads the recurring field alone even though allowances already exports intro_monthly: 8 and monthl (from run_eb5116fb-7a8-infra-qa)
 - 2026-12-03 · Maker chose build: Wire the active packaged Pricing and Checkout components to the same approved Interview Monthly terms. The Monthly Interview card prominently shows $8 for the f — why: The recorded preview really renders the wrong Interview Monthly price on both pages; the missing article selector is a separate replay weakness, not a rebuttal to the visible defect. The approved offer is already correct, and review prices (from run_f03e044d-3e9)
 - 2026-12-03 · Maker chose build: In the active packaged routes, show $8 for the first month on a first purchase, then $10/month, and $10 on repurchase on the Monthly Interview card. Signed-out, — why: The deployed commerce defects are real: QA followed the monthly Interview link and the rendered order said $10 today. Its source excerpt shows Checkout computes authenticated && first_purchase_eligible, collapsing guests into ineligible. Th (from run_667da895-407)

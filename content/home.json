@@ -18,11 +18,11 @@
       "items": [
         {
           "title": "Use an existing audio file",
-          "body": "Under Choose a recording, select an MP3, WAV, M4A or FLAC file from your device. Set Recording language to the language spoken in the audio, then select Transcribe."
+          "body": "Select Audio file, then choose an MP3, WAV, M4A or FLAC file from your device. Set Recording language to the language spoken in the audio, then select Transcribe."
         },
         {
           "title": "Record with your microphone",
-          "body": "Select Record with microphone and allow microphone access when your browser asks. Speak once recording starts. When you’re done, select Stop recording. The recording will load in the desk. Choose the spoken language, then select Transcribe."
+          "body": "Select Microphone, then Record with microphone. Allow microphone access when your browser asks. Speak once recording starts. When you’re done, select Stop recording. The recording will load in the desk. Choose the spoken language, then select Transcribe."
         },
         {
           "title": "Check how clearly you can hear the words",
@@ -48,6 +48,11 @@
           "body": "Edit the segment where the words differ. For a name with two plausible spellings, use the spelling your guest gave you; the sound alone may not tell you which is right."
         }
       ]
+    },
+    {
+      "id": "interview-notes",
+      "title": "How should I mark pauses and emphasis in an interview transcript?",
+      "body": "After you transcribe audio to text, select a timestamp to replay the passage. Correct the words in the transcript, then add [pause] where you hear a break or [emphasis on “only”] if the speaker stresses “only.” Keep interpretations like “reluctant” in your own notes."
     },
     {
       "id": "save",
