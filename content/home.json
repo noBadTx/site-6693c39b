@@ -50,6 +50,11 @@
       ]
     },
     {
+      "id": "interview-notes",
+      "title": "How should I mark pauses and emphasis in an interview transcript?",
+      "body": "After you transcribe audio to text, select a timestamp to replay the passage. Correct the words in the transcript, then add [pause] where you hear a break or [emphasis on “only”] if the speaker stresses “only.” Keep interpretations like “reluctant” in your own notes."
+    },
+    {
       "id": "save",
       "title": "Keep the corrected copy",
       "body": "Download the transcript before closing the page. The UTF-8 text file keeps your edits and line breaks, so you can open it in a text editor without copying passages out one by one.",
