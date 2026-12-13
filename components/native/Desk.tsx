@@ -21,6 +21,7 @@ export default function Desk(){
  const [source,setSource]=useState<'file'|'microphone'>('file'),[switching,setSwitching]=useState(false);
  const items=useRef<Entry[]>([]),batch=useRef<Batch>({id:''});const [,draw]=useReducer(n=>n+1,0);
  const [account,setAccount]=useState<AccountState|null>(null),[index,setIndex]=useState(0),[src,setSrc]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false),[duration,setDuration]=useState(0),[playing,setPlaying]=useState(false),[now,setNow]=useState(0),[bytes,setBytes]=useState(0),[modelSize,setModelSize]=useState(0);
+ const [model,setModel]=useState<'tiny'|'small'>('tiny');
  const [language,setLanguage]=useState<SpeechLanguage>('en');
  const audio=useRef<HTMLAudioElement>(null),picker=useRef<HTMLInputElement>(null),active=useRef<AbortController|null>(null);
  const entries=items.current,current=entries[index],file=current?.file,rows=current?.rows??[],seconds=(current?.frame??0)/16000,complete=current?.complete,limits=plans[account?.plan??'free'];
@@ -47,17 +48,17 @@ export default function Desk(){
   if(picker.current)picker.current.value='';
  },setStatus,limits.recording_minutes*60);
  const capturing=microphone.phase!=='idle';
- async function changeLanguage(next:SpeechLanguage){
-  if(next===language||switching||busy||capturing)return;
+ async function changeLanguage(next:SpeechLanguage,nextModel=model){
+  if((next===language&&nextModel===model)||switching||busy||capturing)return;
   const hasDraft=entries.some(v=>v.frame||v.complete||v.rows.length);
   if(hasDraft){
-   if(!window.confirm(ui.changeLanguage))return;
+   if(!window.confirm(nextModel!==model?ui.changeModel:ui.changeLanguage))return;
    selection.current++;setSwitching(true);
    try{await settle(batch.current,entries)}catch{setStatus('Could not close the previous batch. Please try again.');return}finally{setSwitching(false)}
    batch.current={id:crypto.randomUUID(),guestCharged:batch.current.guestCharged};
    for(const entry of entries){entry.rows=[];entry.frame=0;entry.complete=false}
   }
-  setLanguage(next);setStatus('');setBytes(0);setModelSize(0);
+  setModel(nextModel);setLanguage(next);setStatus('');setBytes(0);setModelSize(0);
  }
  function toggleMicrophone(){
   if(capturing){microphone.stop();return}
@@ -72,7 +73,7 @@ export default function Desk(){
  }
  async function run(){if(capturing||switching)return;if(!file){setStatus(source==='file'?'Choose an audio file first.':'Record a microphone take first.');return}if(active.current||entries.every(v=>v.complete))return;reportSiteEvent('task_start',{tool:'transcribe'});const c=new AbortController();active.current=c;setBusy(true);setBytes(0);setModelSize(0);
  try{const a=await readAccount().catch(()=>{if(account?.authenticated)throw Error('Account details unavailable. Retry to continue.');return null});setAccount(a);
- for(const [i,v] of entries.entries()){if(v.complete)continue;c.signal.throwIfAborted();setIndex(i);await transcribe(v.file,{language,signal:c.signal,maxSeconds:a?.file_limit_seconds??plans.free.recording_minutes*60,streaming:!!a&&a.plan!=='free',resumeFrame:v.frame,beforeRecognize:n=>authorize(batch.current,entries,i,n,a),onStage:setStatus,onBytes:(n,total)=>{setBytes(n);setModelSize(total)},onChunk:(next,end)=>{v.rows.push(...next);v.frame=end;draw()}});v.complete=true;draw()}
+ for(const [i,v] of entries.entries()){if(v.complete)continue;c.signal.throwIfAborted();setIndex(i);await transcribe(v.file,{model,language,signal:c.signal,maxSeconds:a?.file_limit_seconds??plans.free.recording_minutes*60,streaming:!!a&&a.plan!=='free',resumeFrame:v.frame,beforeRecognize:n=>authorize(batch.current,entries,i,n,a),onStage:setStatus,onBytes:(n,total)=>{setBytes(n);setModelSize(total)},onChunk:(next,end)=>{v.rows.push(...next);v.frame=end;draw()}});v.complete=true;draw()}
  if(entries.some(e=>e.rows.length))reportSiteEvent('task_complete',{tool:'transcribe'});
  await settle(batch.current,entries);setStatus(entries.some(e=>e.rows.length)?'Transcript ready.':ui.noSpeech);
  }catch(e){setStatus(c.signal.aborted?'Stopped. Completed passages are kept.':`Recognition stopped. ${e instanceof Error?e.message:'Please retry.'}`)}finally{active.current=null;setBusy(false)}}
@@ -98,7 +99,8 @@ export default function Desk(){
  {entries.length>1&&<ol>{entries.map((v,i)=><li key={i}><button type="button" aria-pressed={index===i} onClick={()=>setIndex(i)}>{v.file.name} · {v.complete?'Ready':v.frame?'In progress':'Queued'}</button></li>)}</ol>}
  {file&&<div className="desk-file-summary"><span>{file.name} · {(file.size/1000000).toFixed(2)} MB · {duration?clock(duration):'Reading duration…'}</span>{source==='file'&&<button disabled={busy||switching} type="button" onClick={()=>picker.current?.click()}>Replace</button>}</div>}
  {source==='microphone'&&<div className="desk-mic"><button type="button" data-record-microphone disabled={switching||busy||microphone.phase==='finishing'} onClick={toggleMicrophone}>{microphone.phase==='requesting'?ui.microphoneCancel:microphone.phase==='recording'?ui.microphoneStop:microphone.phase==='finishing'?ui.microphoneFinishing:ui.microphoneStart}</button></div>}
- <div className="desk-language"><label htmlFor="recording-language">{ui.recordingLanguage}</label><select id="recording-language" value={language} disabled={switching||busy||capturing} aria-describedby="recording-language-help" onChange={e=>void changeLanguage(e.target.value as SpeechLanguage)}>{Object.entries(speechLanguages).map(([code,key])=><option key={code} value={code}>{ui[key]}</option>)}</select><small id="recording-language-help">{ui.speechScope}</small></div>
+ <div className="desk-settings"><div className="desk-language"><label htmlFor="speech-model">Model</label><select id="speech-model" value={model} disabled={switching||busy||capturing} aria-describedby="speech-model-help" onChange={e=>void changeLanguage(language,e.target.value as typeof model)}><option value="tiny">Fast</option><option value="small">Accurate</option></select></div>
+ <div className="desk-language"><label htmlFor="recording-language">{ui.recordingLanguage}</label><select id="recording-language" value={language} disabled={switching||busy||capturing} aria-describedby="recording-language-help" onChange={e=>void changeLanguage(e.target.value as SpeechLanguage)}>{Object.entries(speechLanguages).map(([code,key])=><option key={code} value={code}>{ui[key]}</option>)}</select></div></div><div className="desk-hints"><small id="speech-model-help">{ui.modelHint}</small> <small id="recording-language-help">{ui.speechScope}</small></div>
  </div>
  {src&&<div className="desk-player"><audio key={src} controls ref={audio} src={src} preload="metadata" onLoadedMetadata={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)} onTimeUpdate={e=>setNow(e.currentTarget.currentTime)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>setPlaying(false)}/><button type="button" onClick={()=>void play()}>{playing?'Pause':'Play'}</button></div>}
  <div className="desk-controls"><button type="submit" className="primary" data-tool-primary="true" data-jtbd-action="transcribe" disabled={switching||busy||capturing||(!!file&&entries.every(v=>v.complete))}><Mark name="sound"/>{current?.frame&&!complete?'Continue':'Transcribe'}</button>{busy&&<button type="button" onClick={()=>active.current?.abort()}>Stop</button>}</div><p role="status">{status}</p>{busy&&status.startsWith('Loading')&&<div className="model-meter"><strong>{modelSize>0&&bytes===modelSize?'Preparing model':'Downloading speech model'}</strong><div>{bytes<1000000?`${(bytes/1000).toFixed(0)} KB`:`${(bytes/1000000).toFixed(1)} MB`} received{modelSize>0&&` of ${(modelSize/1000000).toFixed(1)} MB (${Math.floor(bytes*100/modelSize)}%)`}</div><progress aria-label="Model download" max={modelSize||1} value={modelSize?bytes:undefined}/></div>}

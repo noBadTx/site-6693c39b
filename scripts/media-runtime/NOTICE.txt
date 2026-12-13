@@ -4,3 +4,5 @@ Whisper tiny ONNX conversion: onnx-community/whisper-tiny at ff4177021cc41f7db95
 Silero VAD: snakers4/silero-vad at 867c2aa692646a1f1de3e94a15c9dd9f614c0acb, MIT.
 Published model references: https://huggingface.co/onnx-community/whisper-tiny and https://huggingface.co/openai/whisper-tiny
 All model/runtime resources are prepared at build time from pinned public URLs and verified SHA-256 values; visitor media stays in the browser.
+
+Whisper Small multilingual (OpenAI, MIT), ONNX conversion: https://huggingface.co/onnx-community/whisper-small

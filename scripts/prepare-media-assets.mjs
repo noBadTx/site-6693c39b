@@ -122,6 +122,7 @@ export async function prepareMediaAssets(project = process.cwd(), fetcher = fetc
     await writeOwned(root, join(output, path), bytes);
     written.push({ path, bytes: bytes.length, sha256: hash(bytes) });
   }
+  const descriptors = [];
   for (const entry of manifest.resources) {
     let bytes = await verifiedResource(entry, cache, fetcher);
     if (entry.transform === 'browser-imports') {
@@ -141,13 +142,12 @@ export async function prepareMediaAssets(project = process.cwd(), fetcher = fetc
         parts.push({ path: manifest.basePath + path, bytes: part.length, sha256: hash(part) });
       }
       const descriptor = { path: manifest.basePath + entry.path, bytes: entry.bytes, sha256: entry.sha256, parts };
-      const descriptorBytes = Buffer.from(`export default ${JSON.stringify(descriptor)};\n`);
-      await writeOwned(root, join(output, 'model-parts.mjs'), descriptorBytes);
-      written.push({ path: 'model-parts.mjs', bytes: descriptorBytes.length, sha256: hash(descriptorBytes) });
+      descriptors.push(descriptor);
     } else {
       await writeAsset(entry.path, bytes, /\.(json|wasm|onnx)$/.test(entry.path));
     }
   }
+  await writeAsset('model-parts.mjs', Buffer.from(`export default ${JSON.stringify(descriptors)};\n`));
   await writeAsset('compressed-assets.mjs', Buffer.from(`export default ${JSON.stringify(compressedAssets)};\n`));
   for (const name of ['worker.mjs', 'pinned-assets-fetch.mjs', 'pinned-model-fetch.mjs', 'transcript-highlights.mjs', 'NOTICE.txt']) {
     const bytes = await readFile(join(here, 'media-runtime', name));

@@ -7,11 +7,10 @@ import {createPinnedAssetsFetch} from './pinned-assets-fetch.mjs';
 import compressedAssets from './compressed-assets.mjs';
 env.allowRemoteModels=false;env.allowLocalModels=true;env.localModelPath='/__shipsite/media/models/';
 env.useBrowserCache=false;env.useWasmCache=false;
-const total=compressedAssets.reduce((n,e)=>n+e.compressed.bytes,0);
+let total=0, model, language;
 const received=new Map();
 let bytes=0, reported=0;
-const assetFetch=createPinnedAssetsFetch(compressedAssets,{origin:self.location.origin,fetchImpl:fetch,onAssetRead:(_n,path,offset)=>{const previous=received.get(path)||0;if(offset<=previous)return;received.set(path,offset);bytes+=offset-previous;if(!reported||bytes===total||bytes-reported>=65536){reported=bytes;self.postMessage({bytes,total})}}});
-env.fetch=createPinnedModelFetch(modelParts,{origin:self.location.origin,fetchImpl:assetFetch});
+
 env.backends.onnx.wasm.numThreads=1;
 env.backends.onnx.wasm.wasmPaths={mjs:'/__shipsite/media/ort-wasm-simd-threaded.asyncify.mjs',wasm:'/__shipsite/media/ort-wasm-simd-threaded.asyncify.wasm'};
 let transcriber, vad;
@@ -37,13 +36,22 @@ self.onmessage=async ({data})=>{
  let partialTranscript;
  try {
   if(data.type==='load') {
+   if(model || !['tiny','small'].includes(data.model))throw Error('Invalid model');
+   model=data.model;language=data.language;
+   const prefix=`/models/whisper-${model}/`;
+   const weights=modelParts.filter(item=>item.path.includes(prefix));
+   const parts=new Set(weights.flatMap(item=>item.parts.map(part=>part.path)));
+   const selected=compressedAssets.filter(({path})=>path.includes('/models/parts/')?parts.has(path):!path.includes('/models/whisper-')||path.includes(prefix));
+   total=selected.reduce((n,e)=>n+e.compressed.bytes,0);
+   const assetFetch=createPinnedAssetsFetch(selected,{origin:self.location.origin,fetchImpl:fetch,onAssetRead:(_n,path,offset)=>{const previous=received.get(path)||0;if(offset<=previous)return;received.set(path,offset);bytes+=offset-previous;if(!reported||bytes===total||bytes-reported>=65536){reported=bytes;self.postMessage({bytes,total})}}});
+   env.fetch=weights.reduce((fetchImpl,item)=>createPinnedModelFetch(item,{origin:self.location.origin,fetchImpl}),assetFetch);
    env.backends.onnx.wasm.wasmBinary=new Uint8Array(await (await assetFetch('/__shipsite/media/ort-wasm-simd-threaded.asyncify.wasm')).arrayBuffer());
-   transcriber=await pipeline('automatic-speech-recognition','whisper-tiny',{device:'wasm',dtype:'q8',local_files_only:true,session_options:{graphOptimizationLevel:'disabled'}});
+   transcriber=await pipeline('automatic-speech-recognition',`whisper-${model}`,{device:'wasm',dtype:'q8',local_files_only:true,session_options:{graphOptimizationLevel:'disabled'}});
    const vadBytes=new Uint8Array(await (await assetFetch('/__shipsite/media/models/vad/silero_vad.onnx')).arrayBuffer());
    vad=await ort.InferenceSession.create(vadBytes,{executionProviders:['wasm'],graphOptimizationLevel:'disabled'});
    self.postMessage({bytes,total});self.postMessage({id:data.id,ok:true,type:'loaded',durationMs:performance.now()-start});return;
   }
-  if(!transcriber)throw Error('Model is not loaded');
+  if(!transcriber||model!==data.model||language!==data.language)throw Error('Model is not loaded');
   // The caller transfers a single bounded interval, not the whole recording.
   if(!(data.audio instanceof Float32Array)||!data.audio.length||data.audio.length>16000*20||data.audio.some(x=>!Number.isFinite(x)))throw Error('Invalid audio interval');
   const duration=data.audio.length/16000;
