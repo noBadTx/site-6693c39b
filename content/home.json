@@ -52,7 +52,7 @@
     {
       "id": "overlapping-speech",
       "title": "Who said it when two people spoke at once?",
-      "body": "To transcribe overlapping speech, select the timestamp just before the overlap. Replay the sentence before it and the one after it. If you recognize the voice, add the speaker’s name in the transcript. If you hear the words but can’t tell who said them, write ‘[speaker unclear]: I agree.’ Use [inaudible] only for words you can’t make out."
+      "body": "Replay the sentence before the voices overlap and the sentence after. Compare each voice with a turn where only one person speaks. If the words are clear but the voice isn’t, write ‘[speaker unclear]: I agree.’ If you recognize Maya but miss a word, write ‘Maya: I agree with [inaudible].’ Don’t guess a name or fill in missing words."
     },
     {
       "id": "interview-notes",

@@ -8,6 +8,9 @@ One line per entry: `- date · what — why: reason (from where)`.
 An owner decision that relays your words reads `- date · intent — owner's words: "…" — examples, not rules: … — why: …`: your words kept verbatim, the intent in one sentence, and what you named only as an example.
 
 ## Owner decisions
+- 2026-12-13 · 双模型待办 orq_rpyq7jt16j、orq_r1ywkrj1mo、orq_r1nrs4sl1o 严格依赖第四版工具区真实预览验收，互斥页签、无示例、结果后导出；禁止并发。验收后基于最新版本增量接入，仅预览 holdGoLive=true，站长明确确认才发布。 — owner's words: "请将任务持久排在前面已经要求的工具区重新设计/恢复及其预览验收完成之后；现在先记录依赖和排队，不提前启动本项，不另起并发修改。若前项已完成，先核实最新版真实预览包含上传/录音单选、删除示例、转写后显示导出等，不依赖旧已完成记录，再开始本项。" (from dijiang:turn_2199d192d61046c387c1)
+- 2026-12-13 · 第四版完整原型两片及完整说明已收到，取代旧稿和此前截断记录。原材料见本次交接，目标 audio-to-text-prototype-v4.html。互斥页签默认文件、共用输入和真实整段试听、手动转写、无示例无空结果、全宽编辑、下方纯文本默认与真实时间字幕同步导出，禁止分段卡。 — owner's words: "请以本稿和完整 HTML 原型为统一基准，替换旧版设计引用；正式站发布仍需用户确认。" (from dijiang:turn_2199d192d61046c387c1)
+- 2026-12-13 · Audio to Text V4 handoff supersedes V1–V3. Written spec received; HTML truncated at second tab <button clas. Handoff only; future incremental latest-base preview holdGoLive=true, explicit owner approval before release; p — owner's words: "请将以下 V4 作为当前设计基准，完整覆盖 V1–V3 的旧设计引用。当前最新线上基底为 ver_2594359c-a3f；后续实现需在最新基底增量修改，避免丢失域名、邮箱、统计事件等已有配置，不整站回滚。交接不代表授权正式发布；如安排实现，先出真实预览供站长验收，holdGoLive=true。" (from dijiang:turn_c5be90b0de604ec1b3d2)
 - 2026-12-13 · 后续配置与源码变更均须复核工具区单选、无示例、结果后导出，不继承旧工具区。 — owner's words: "上传文件/麦克风同组单选，默认文件，只显示所选输入，双向切换清理旧输入，保护录音与转写中的任务。2 删除示例入口及相关功能。3 无结果时完全隐藏 Copy/Download TXT，有结果后可用。" (from dijiang:turn_a0e38d1cbd5345658185)
 - 2026-11-30 · 本站实现时可参考 https://soundtools.io/speech-to-text/；具体借鉴哪一部分尚未指定。 — owner's words: "实现可参考下这个竞品 https://soundtools.io/speech-to-text/" — examples, not rules: https://soundtools.io/speech-to-text/ (from dijiang:turn_e2618beb011f4578b80c)
 
