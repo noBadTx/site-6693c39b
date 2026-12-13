@@ -10,7 +10,7 @@
     "predev": "node scripts/copy-pdf-assets.mjs && node scripts/prepare-media-assets.mjs && node scripts/emit-static-assets.mjs",
     "prebuild": "node scripts/check-desk.mjs && node scripts/copy-pdf-assets.mjs && node scripts/optimize-images.mjs && node scripts/emit-static-assets.mjs",
     "build": "next build",
-    "postbuild": "MEDIA_OUTPUT=dist node scripts/prepare-media-assets.mjs && node scripts/flatten-rsc-payloads.mjs && node scripts/generate-csp-manifest.mjs",
+    "postbuild": "MEDIA_OUTPUT=dist node scripts/prepare-media-assets.mjs && node scripts/flatten-rsc-payloads.mjs && node scripts/generate-csp-manifest.mjs && node scripts/check-desk.mjs --export",
     "deploy": "opennextjs-cloudflare build && wrangler deploy",
     "cf-build": "opennextjs-cloudflare build",
     "cf-preview": "opennextjs-cloudflare preview"
