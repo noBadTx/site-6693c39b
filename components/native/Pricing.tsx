@@ -1,4 +1,5 @@
 'use client';
+import "../../app/frame.css";
 import {useState} from 'react';
 import {reportSiteEvent} from '@/lib/site-events';
 import {plans,type Period,type Tier} from '@/lib/allowances';
@@ -13,7 +14,7 @@ const workloads:Record<Tier,{fit:string; features:string[]}> = {
 function PlanCard({tier,period}:{tier:Tier;period:Period}) {
   const plan=plans[tier], annual=period==='annual', paid=tier!=='free';
   return <article className={'plan-card tier-'+tier}>
-    <div className="tier-heading"><h3>{plan.name}</h3><span>{paid?'Coming soon':'Available now'}</span></div>
+    <div className="tier-heading"><h3>{plan.name}</h3>{paid&&<span>Coming soon</span>}</div>
     <p className="tier-fit">{workloads[tier].fit}</p>
     <div className="tier-terms">{paid && annual ? <>
       <strong>${(plan.annual/12).toFixed(2)}</strong> / month equivalent
@@ -27,9 +28,9 @@ function PlanCard({tier,period}:{tier:Tier;period:Period}) {
 export default function Pricing({content:page}:Props){
   const [period,setPeriod]=useState<Period>('monthly');
   return <main id="main" className="folio pricing"><Head page={page}/>
-    {page.sections.map(s=>s.id!=='plans'?<Section key={s.id} s={s}/>:<section id={s.id} key={s.id}>
+    {page.sections.map(s=>s.id!=='plans'?<Section key={s.id} s={s}/>:<section className="ss-set" id={s.id} key={s.id}>
       <div className="plan-picker"><h2>{s.title}</h2><div role="group" aria-label="Billing period" className="period-switch">{(['monthly','annual'] as const).map(p=><button key={p} type="button" aria-pressed={period===p} onClick={()=>setPeriod(p)}>{p==='monthly'?'Monthly':'Annual'}</button>)}</div></div>
-      <div className="plan-cards">{(['free','interview','studio'] as const).map(tier=><PlanCard key={tier} tier={tier} period={period}/>)}</div>
+      <div className="plan-cards ss-cards" data-columns="2" data-odd="true">{(['free','interview','studio'] as const).map(tier=><PlanCard key={tier} tier={tier} period={period}/>)}</div>
     </section>)}
     <h2>Billing questions</h2><FAQ page={page}/>
   </main>;
