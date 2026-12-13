@@ -19,18 +19,21 @@ declare global {
   }
 }
 
+let initialized = false;
+
 export function AnalyticsTags() {
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_BUILD_ENV !== 'production') return;
-    const tags = (siteConfig as {analyticsTags?: Tags}).analyticsTags;
-    if (!tags) return;
+    const tags: Tags | undefined = siteConfig.analyticsTags;
+    if (!tags || initialized) return;
+    initialized = true;
     const {ga4, gtm, clarity, cloudflare, plausible} = tags;
 
-    function load(src: string, attribute?: string, value?: string) {
+    function load(src: string, configure?: (script: HTMLScriptElement) => void) {
       const script = document.createElement('script');
       script.src = src;
       script.async = true;
-      if (attribute && value) script.setAttribute(attribute, value);
+      configure?.(script);
       document.head.appendChild(script);
     }
 
@@ -53,10 +56,14 @@ export function AnalyticsTags() {
       load(`https://www.googletagmanager.com/gtm.js?id=${gtm}`);
     }
     if (cloudflare) {
-      load('https://static.cloudflareinsights.com/beacon.min.js', 'data-cf-beacon', JSON.stringify({token: cloudflare}));
+      load('https://static.cloudflareinsights.com/beacon.min.js', script => {
+        script.setAttribute('data-cf-beacon', JSON.stringify({ token: cloudflare }));
+      });
     }
     if (plausible?.src && plausible.domain) {
-      load(plausible.src, 'data-domain', plausible.domain);
+      load(plausible.src, script => {
+        script.setAttribute('data-domain', plausible.domain);
+      });
     }
   }, []);
   return null;
