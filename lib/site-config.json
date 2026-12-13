@@ -2,6 +2,7 @@
   "title": "Audio to Text",
   "description": "Transcribe an audio file or microphone recording on your device, replay a quotation, and save your corrected transcript without signing in.",
   "brandName": "Audio to Text",
+  "contactEmail": "hello@audio2text.co",
   "domain": "site-6693c39b.shipsite-preview.dev",
   "language": "en",
   "locales": [],
