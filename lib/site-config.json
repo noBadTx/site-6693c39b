@@ -805,6 +805,7 @@
   ],
   "footerNote": "Audio to Text is an independent site run by its owner.",
   "attribution": false,
+  "contactEmail": "hello@audio2text.co",
   "freeFirstLaunch": {
     "reason": "no_domain",
     "deferred": [
@@ -812,5 +813,12 @@
       "google_sign_in",
       "payment_platform"
     ]
+  },
+  "analyticsTags": {
+    "ga4": "G-QVCNERXR5G",
+    "plausible": {
+      "src": "https://plausible.shipsolo.io/js/script.js",
+      "domain": "audio2text.co"
+    }
   }
 }
