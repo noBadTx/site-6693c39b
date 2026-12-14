@@ -3,30 +3,36 @@ import {uiStringsFor} from './ui-strings';
 
 const ui=uiStringsFor('en');
 type Phase='idle'|'requesting'|'recording'|'finishing';
-type Session={stream?:MediaStream;recorder?:MediaRecorder;timer?:ReturnType<typeof setTimeout>};
+type Session={stream?:MediaStream;recorder?:MediaRecorder;timer?:ReturnType<typeof setTimeout>;stopping?:boolean};
 function release(session:Session){
  clearTimeout(session.timer);
  if(session.recorder){
   const recorder=session.recorder;
   recorder.onstop=recorder.onerror=recorder.ondataavailable=null;
-  if(recorder.state!=='inactive')recorder.stop();
+  try{if(recorder.state!=='inactive')recorder.stop()}catch{/* Always release the tracks below. */}
  }
- session.stream?.getTracks().forEach(track=>track.stop());
+ session.stream?.getTracks().forEach(track=>{track.onended=null;track.stop()});
 }
 
-export function useMicrophone(onFile:(file:File)=>Promise<void>,onStatus:(message:string)=>void,maxSeconds:number){
+export function useMicrophone(onFile:(file:File)=>Promise<boolean|void>,onStatus:(message:string)=>void,maxSeconds:number){
  const [phase,setPhase]=useState<Phase>('idle');
  const live=useRef<Session|null>(null);
  useEffect(()=>()=>{const session=live.current;live.current=null;if(session)release(session)},[]);
- function end(session:Session,message:string){
+ function end(session:Session,message?:string){
   if(live.current!==session)return;
-  live.current=null;release(session);setPhase('idle');onStatus(message);
+  live.current=null;release(session);setPhase('idle');if(message!==undefined)onStatus(message);
  }
+ function cancel(){const session=live.current;if(session&&!session.stopping)end(session,'')}
  function stop(session=live.current){
-  if(!session)return;
-  if(!session.recorder){end(session,'');return}
-  if(session.recorder.state==='inactive')return;
-  setPhase('finishing');onStatus(ui.microphoneFinishing);session.recorder.stop();
+  if(!session||session!==live.current||session.stopping)return;
+  if(!session.recorder){cancel();return}
+  if(session.recorder.state==='inactive'){end(session,ui.microphoneUnavailable);return}
+  session.stopping=true;clearTimeout(session.timer);
+  setPhase('finishing');onStatus(ui.microphoneFinishing);
+  try{
+   session.recorder.stop();
+   session.timer=setTimeout(()=>end(session,ui.microphoneUnavailable),15000);
+  }catch{end(session,ui.microphoneUnavailable)}
  }
  async function start(){
   if(live.current)return;
@@ -36,6 +42,8 @@ export function useMicrophone(onFile:(file:File)=>Promise<void>,onStatus:(messag
    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
    if(live.current!==session){stream.getTracks().forEach(track=>track.stop());return}
    session.stream=stream;
+   if(!stream.getAudioTracks().some(track=>track.readyState==='live')){end(session,ui.microphoneUnavailable);return}
+   for(const track of stream.getAudioTracks())track.onended=()=>{if(!session.stopping)end(session,ui.microphoneUnavailable)};
    const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(type=>MediaRecorder.isTypeSupported(type));
    const recorder=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),audioBitsPerSecond:64000});session.recorder=recorder;
    const chunks:Blob[]=[];
@@ -43,9 +51,10 @@ export function useMicrophone(onFile:(file:File)=>Promise<void>,onStatus:(messag
    recorder.onerror=()=>end(session,ui.microphoneUnavailable);
    const started=performance.now();
    recorder.onstop=async()=>{
+    if(live.current!==session)return;
+    if(!session.stopping){end(session,ui.microphoneUnavailable);return}
     const elapsed=performance.now()-started;
     release(session);
-    if(live.current!==session)return;
     setPhase('finishing');onStatus(ui.microphoneFinishing);
     try{
      if(!chunks.length){end(session,ui.microphoneEmpty);return}
@@ -57,8 +66,8 @@ export function useMicrophone(onFile:(file:File)=>Promise<void>,onStatus:(messag
       blob=await fixWebmDuration(blob,elapsed,{logger:false});
      }
      if(live.current!==session)return;
-     await onFile(new File([blob],`${ui.microphoneFile}.${ext}`,{type}));
-     end(session,ui.microphoneReady);
+     const accepted=await onFile(new File([blob],`${ui.microphoneFile}.${ext}`,{type}));
+     end(session,accepted===false?undefined:ui.microphoneReady);
     }catch{end(session,ui.microphoneUnavailable)}
    };
    recorder.start(1000);setPhase('recording');onStatus(ui.microphoneRecording);
@@ -67,5 +76,5 @@ export function useMicrophone(onFile:(file:File)=>Promise<void>,onStatus:(messag
    end(session,error instanceof DOMException&&['NotAllowedError','PermissionDeniedError','SecurityError'].includes(error.name)?ui.microphoneDenied:ui.microphoneUnavailable);
   }
  }
- return {phase,start,stop};
+ return {phase,start,stop,cancel};
 }

@@ -1,6 +1,7 @@
 import {plans,deviceUsage,chargeDevice,post,type AccountState} from './allowances';
 import type {Segment} from './media-transcription';
-export type Entry={file:File;rows:Segment[];frame:number;complete:boolean};
+export type Entry={file:File;rows:Segment[];draft?:string;frame:number;complete:boolean};
+export type ExportFormat='txt'|'srt';
 export type Batch={id:string;seconds?:number[];grant?:{authorization:string;file_limit_seconds:number};guestCharged?:boolean;settled?:boolean};
 export async function authorize(batch:Batch,entries:Entry[],index:number,seconds:number,account:AccountState|null){
  const n=Math.ceil(seconds),limits=plans[account?.plan??'free'];
@@ -15,6 +16,55 @@ export async function authorize(batch:Batch,entries:Entry[],index:number,seconds
 }
 export async function settle(batch:Batch,items:Entry[]){if(!batch.grant||batch.settled)return;const processed=items.reduce((sum,v,i)=>sum+(v.complete?batch.seconds![i]:Math.min(batch.seconds![i],Math.ceil(v.frame/16000))),0);await post('/api/usage/settle',{job_id:batch.id,authorization:batch.grant.authorization,processed_seconds:processed});batch.settled=true}
 export const clock=(n:number)=>`${Math.floor(n/60)}:${String(Math.floor(n%60)).padStart(2,'0')}`;
-export const transcript=(rows:Segment[])=>rows.map(r=>`[${clock(r.start)}] ${r.text}`).join('\n');
+const plain=(rows:Segment[])=>rows.map(r=>r.text).join('\n');
+// Keep the original recognition intervals immutable, even after replacing all text.
+export function appendRows(entry:Entry,next:Segment[]){
+ const incoming=next.filter(r=>r.text.trim()).map(r=>({...r,text:r.text.replace(/\r\n?/g,'\n')}));
+ if(!incoming.length)return;
+ if(entry.draft!==undefined)entry.draft+=(entry.draft?'\n':'')+plain(incoming);
+ entry.rows.push(...incoming);
+}
+export const canSubtitle=(rows:Segment[])=>rows.length>0&&rows.every(r=>Number.isFinite(r.start)&&Number.isFinite(r.end)&&r.start>=0&&Math.round(r.end*1000)>Math.round(r.start*1000));
+function timestamp(seconds:number){
+ const ms=Math.round(seconds*1000);
+ const pad=(n:number,width=2)=>String(n).padStart(width,'0');
+ return `${pad(Math.floor(ms/3600000))}:${pad(Math.floor(ms/60000)%60)}:${pad(Math.floor(ms/1000)%60)},${pad(ms%1000,3)}`;
+}
+function editedCues(rows:Segment[],draft:string):Segment[]{
+ if(draft===plain(rows))return rows;
+ const lines=draft.split('\n');
+ if(lines.length===rows.length)return rows.map((row,i)=>({...row,text:lines[i]}));
+ // Anchor unchanged leading and trailing cues. Extra lines share the affected
+ // real interval; merged lines span original boundaries, never invented times.
+ let first=0,last=rows.length,to=lines.length;
+ while(first<last&&first<to&&rows[first].text===lines[first])first++;
+ while(last>first&&to>first&&rows[last-1].text===lines[to-1]){last--;to--}
+ if(first===last&&first<to){
+  if(first>0)first--;
+  else {last++;to++}
+ }
+ const cues=rows.slice(0,first);
+ const count=Math.min(last-first,to-first);
+ for(let i=0;i<count;i++){
+  const at=first+i,final=i===count-1;
+  cues.push({start:rows[at].start,end:rows[final?last-1:at].end,text:final?lines.slice(at,to).join('\n'):lines[at]});
+ }
+ return cues.concat(rows.slice(last));
+}
+export function transcript(rows:Segment[],format:ExportFormat='txt',draft=plain(rows)){
+ if(format==='txt')return draft;
+ if(!draft.trim())return '';
+ if(!canSubtitle(rows))throw Error('Real subtitle timing is unavailable. Choose TXT instead.');
+ const cues=editedCues(rows,draft).filter(r=>r.text.trim());
+ return cues.map((r,i)=>`${i+1}\n${timestamp(r.start)} --> ${timestamp(r.end)}\n${r.text.split('\n').filter(line=>line.trim()).join('\n')}\n`).join('\n');
+}
 export function save(blob:Blob,name:string){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-export async function bundle(batch:Batch,items:Entry[]){await settle(batch,items);const {authorized}=await post<{authorized:boolean}>('/api/usage/bundle',{jobs:[batch.id]});if(!authorized)throw Error('Studio access is required.');const {zipSync,strToU8}=await import('fflate');const files:Record<string,Uint8Array>={};items.forEach((v,i)=>{files[`${i+1}-${v.file.name.replace(/\.[^.]*$/,'').replace(/[^\p{L}\p{N} _-]/gu,'_')}.txt`]=strToU8(transcript(v.rows))});save(new Blob([new Uint8Array(zipSync(files))],{type:'application/zip'}),'edited-transcripts.zip')}
+export async function bundle(batch:Batch,items:Entry[],format:ExportFormat='txt'){
+ const outputs=items.map(v=>transcript(v.rows,format,v.draft));
+ await settle(batch,items);
+ const {authorized}=await post<{authorized:boolean}>('/api/usage/bundle',{jobs:[batch.id]});
+ if(!authorized)throw Error('Studio access is required.');
+ const {zipSync,strToU8}=await import('fflate');const files:Record<string,Uint8Array>={};
+ items.forEach((v,i)=>{files[`${i+1}-${v.file.name.replace(/\.[^.]*$/,'').replace(/[^\p{L}\p{N} _-]/gu,'_')}.${format}`]=strToU8(outputs[i])});
+ save(new Blob([new Uint8Array(zipSync(files))],{type:'application/zip'}),'edited-transcripts.zip');
+}
