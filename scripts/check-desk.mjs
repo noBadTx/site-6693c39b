@@ -1,5 +1,7 @@
 // Check the actual candidate tree, including configuration-only builds.
-// These are offline repository contracts, not browser, device or inference QA.
+// Default and --export are offline contracts, not browser or inference QA.
+// --media <candidate-preview-url> additionally runs the real Chromium suite.
+// Its optional Playwright dependency is supplied by the verification runner.
 import { readFileSync, existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { compileFunction, createContext } from 'node:vm';
@@ -51,10 +53,11 @@ for (const selector of ['.folio.home form.desk', '.home .desk .desk-output', '.h
 const urls = new Map(), downloads = [], copies = [], events = [], jobs = [];
 let serial = 0, confirmReplacement = true, grantMicrophone, denyMicrophone, recorder;
 let mediaTime = 1000, failStart = false;
-const intervals = new Map();
+const intervals = new Map(), mediaDiagnostics = [];
 function advanceCapture(ms) { mediaTime += ms; for (const tick of intervals.values()) tick(); render(); }
 const context = createContext({
   Blob, File, AbortController, DOMException,
+  console: {error(message) { mediaDiagnostics.push(message); }},
   crypto: {randomUUID: () => `batch-${++serial}`},
   performance: {now: () => mediaTime},
   setTimeout: () => 1, clearTimeout: () => {},
@@ -159,6 +162,7 @@ const hooks = {
     effects.push(() => { slot.current?.cleanup?.(); slot.current = {deps: deps ?? [], cleanup: fn()}; });
   },
 };
+hooks.useLayoutEffect = hooks.useEffect;
 function h(type, props, ...children) {
   return {type, p: props ?? {}, children: children.flat(Infinity).filter(v => v != null && typeof v !== 'boolean')};
 }
@@ -203,9 +207,10 @@ function render() {
     if (type === 'audio' && p.ref) {
       if (!player || player.key !== p.key) player = {
         key: p.key, ref: p.ref, paused: true, currentTime: 0, duration: 63, plays: 0, pauses: 0, ended: false,
-        async play() { assert.ok(urls.has(this.src), 'Cannot play a revoked URL'); if (this.rejectPlay) throw Error('Decoder failed'); this.paused = false; this.ended = false; this.plays++; },
+        readyState: 4, networkState: 1, loads: 0, error: null,
+        async play() { assert.ok(urls.has(this.src), 'Cannot play a revoked URL'); if (this.rejectPlay) throw Error('Decoder failed'); this.paused = false; this.ended = false; this.plays++; if (this.pendingPlay) await this.pendingPlay; },
         pause() { this.paused = true; this.pauses++; },
-        removeAttribute(name) { delete this[name]; }, load() { this.loads = (this.loads ?? 0) + 1; },
+        removeAttribute(name) { delete this[name]; }, load() { this.loads++; this.error = null; },
       };
       p.ref.current = player;
     }
@@ -216,7 +221,7 @@ async function flush() { await new Promise(resolve => setImmediate(resolve)); re
 async function click(label) {
   const action = button(label);
   assert.ok(!action.p.disabled, `${label} should be available`);
-  await action.p.onClick({preventDefault() {}});
+  await action.p.onClick({isTrusted:false,preventDefault() {}});
   await flush();
 }
 function checkSource(selected) {
@@ -380,6 +385,8 @@ await pick(clip);
 noResult();
 assert.equal(jobs.length, 0, 'Choosing a file must not auto-transcribe');
 assert.equal(urls.get(player.src), clip, 'Playback must use the entire selected recording');
+assert.equal(player.loads, 0, 'Assigning src must not be followed by a second resource selection');
+assert.equal(input('range').p.disabled, true, 'Seeking waits for actual metadata');
 assert.match(text(panel()), /clip\.wav.*Click to replace file/);
 assert.equal(text(group('desk-playtime')), '00:00 / 01:03');
 const firstPlayer = player, firstUrl = player.src;
@@ -388,6 +395,7 @@ assert.equal(player, firstPlayer);assert.equal(player.src, firstUrl);
 assert.equal(one(all('audio'), 'audio element'), one(all('audio', panel()), 'shared player'));
 const audioEvent = name => { one(all('audio'), 'audio element').p[name]({currentTarget: player}); render(); };
 audioEvent('onLoadedMetadata');
+assert.equal(input('range').p.disabled, false);
 assert.equal(input('range').p.max, 63);
 await click('Play');
 assert.equal(player.plays, 1);
@@ -554,7 +562,9 @@ assert.notEqual(captureTwo.device,captureOne.device);
 assert.ok(!urls.has(oldUrl));assert.equal(oldPlayer.src,undefined);assert.equal(oldPlayer.paused,true);
 firstCapture.data({data:new Blob([Uint8Array.of(99)])});await firstCapture.stopped();await flush();
 assert.equal(recorder.state,'recording');assert.equal(captureTwo.stream.track.readyState,'live');
-const secondCapture = await finishCapture(captureTwo,19,'audio/ogg;codecs=opus');
+const secondCapture = await finishCapture(captureTwo,19,'audio/webm;codecs=opus');
+assert.match(secondCapture.file.name, /\.webm$/);
+assert.equal(player.loads,0,'Do not reload a just-attached recording');
 assert.equal(released,2);assert.notEqual(player,oldPlayer);assert.notEqual(player.src,oldUrl);
 assert.notEqual(secondCapture.file,firstCapture.file);
 const secondUrl = player.src;
@@ -569,7 +579,19 @@ player.currentTime=2.1;player.paused=true;player.ended=true;audioEvent('onEnded'
 await click('Play');audioEvent('onPlay');assert.equal(player.currentTime,0);
 await click('Pause');audioEvent('onPause');
 player.rejectPlay=true;await click('Play');assert.equal(text(role('alert')),ui.playbackFailed);
+const rejected = JSON.parse(mediaDiagnostics.at(-1).slice('[desk:playback] '.length));
+assert.equal(rejected.operation,'play');assert.equal(rejected.message,'Decoder failed');
+assert.equal(rejected.readyState,4);assert.equal(rejected.networkState,1);
+assert.equal(rejected.activation.trusted,false);
+assert.ok(!mediaDiagnostics.at(-1).includes(secondUrl));
 player.rejectPlay=false;await click(ui.tryAgain);audioEvent('onPlay');await click('Pause');audioEvent('onPause');
+assert.equal(player.loads,0,'A play rejection alone does not require loading the source again');
+player.error={code:3,message:'Native decoder error'};audioEvent('onError');
+assert.equal(text(role('alert')),ui.playbackFailed);
+const nativeError=JSON.parse(mediaDiagnostics.at(-1).slice('[desk:playback] '.length));
+assert.equal(nativeError.operation,'media');assert.equal(nativeError.mediaCode,3);assert.equal(nativeError.mediaMessage,'Native decoder error');
+await click(ui.tryAgain);assert.equal(player.loads,1,'Only a failed media resource needs an explicit retry load');
+audioEvent('onLoadedMetadata');audioEvent('onPlaying');await click('Pause');audioEvent('onPause');
 assert.equal(urls.get(secondUrl),secondCapture.file);
 // Permission and synchronous start failures must not delete the existing source.
 await click(ui.microphoneAgain);await click(ui.microphoneCancel);
@@ -581,11 +603,27 @@ assert.equal(text(role('alert')),ui.microphoneMissing);assert.equal(player.src,s
 failStart=true;await click(ui.tryAgain);const failedStream=makeStream();grantMicrophone(failedStream);await flush();failStart=false;
 assert.equal(failedStream.track.readyState,'ended');assert.equal(player.src,secondUrl);
 assert.equal(text(role('alert')),ui.microphoneUnavailable);
+// Offline race check only: hold the old play promise across a direct
+// re-record and rollback. The browser suite below uses native play untouched.
+let rejectOldPlay;
+const interruptedPlayer=player,interruptedEvents=one(all('audio'),'interrupted player').p;
+interruptedPlayer.pendingPlay=new Promise((resolve,reject)=>{rejectOldPlay=reject});
+await click('Play');audioEvent('onPlaying');
+assert.equal(interruptedPlayer.paused,false);
 const empty = await beginCapture(ui.tryAgain);
+assert.equal(interruptedPlayer.paused,true);assert.equal(interruptedPlayer.src,undefined);
 await click(ui.microphoneStop);await empty.device.onstop();await flush();
 assert.equal(text(role('alert')),ui.microphoneEmpty);
 assert.equal(urls.get(player.src),secondCapture.file,'An empty re-recording must preserve the usable recording');
 assert.ok(!urls.has(secondUrl),'Rollback must use a fresh playback lease');
+const rollbackUrl=player.src,diagnosticCount=mediaDiagnostics.length;
+rejectOldPlay(new DOMException('Old resource removed','AbortError'));
+interruptedPlayer.error={code:4,message:'Stale resource'};
+for(const event of ['onError','onPlaying','onLoadedMetadata','onEnded','onPause','onTimeUpdate'])interruptedEvents[event]({currentTarget:interruptedPlayer});
+await flush();
+assert.equal(mediaDiagnostics.length,diagnosticCount,'Retired playback promises and events cannot fail a fresh lease');
+assert.equal(player.src,rollbackUrl);assert.equal(input('range').p.value,0);
+assert.equal(text(role('alert')),ui.microphoneEmpty);
 const silent = await start();assert.equal(silent.file,secondCapture.file);
 assert.ok(button(ui.microphoneAgain).p.disabled);
 silent.resolve();await flush();noResult();assert.equal(text(role('status')),ui.noSpeech);
@@ -603,3 +641,9 @@ const staleStop=finalCapture.device.onstop;
 for (const slot of slots) slot?.current?.cleanup?.();
 assert.equal(finalCapture.stream.track.readyState,'ended');assert.equal(intervals.size,0);
 await staleStop();assert.equal(finalCapture.device.ondataavailable,null);
+
+if (process.argv.includes('--media')) {
+  await import('./check-desk-media.mjs');
+} else {
+  console.log('Browser media scenarios NOT RUN (offline checks only). Use node scripts/check-desk.mjs --media <candidate-preview-url>.');
+}

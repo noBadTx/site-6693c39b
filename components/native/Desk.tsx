@@ -1,5 +1,5 @@
 'use client';
-import {useState,useRef,useEffect,useReducer,type KeyboardEvent} from 'react';
+import {useState,useRef,useEffect,useLayoutEffect,useReducer,type KeyboardEvent} from 'react';
 import {speechLanguages,transcribe,type SpeechLanguage} from '../../lib/media-transcription';
 import {authorize,settle,bundle,clock,save,transcript,subtitles,editTranscript,editSubtitles,validateRecording,type Entry,type Batch} from '../../lib/desk-batch';
 import {plans,readAccount,type AccountState} from '../../lib/allowances';
@@ -10,6 +10,7 @@ const ui=uiStringsFor('en');
 const sources=['file','microphone'] as const;
 type Source=typeof sources[number];
 type Format='txt'|'srt';
+type PlaybackLease={player:HTMLAudioElement;url:string;generation:number;attempt:number;disposed:boolean;mime:string};
 const marks = {
  sound: 'M3 9v6m4-10v14m5-17v20m5-17v14m4-10v6',
  copy: 'M8 8h12v13H8zM5 16H3V3h12v2',
@@ -32,8 +33,8 @@ export default function Desk(){
  const [model,setModel]=useState<'tiny'|'small'>('tiny');
  const [language,setLanguage]=useState<SpeechLanguage>('en');
  const audio=useRef<HTMLAudioElement>(null),picker=useRef<HTMLInputElement>(null),active=useRef<AbortController|null>(null);
- const binding=useRef<{player:HTMLAudioElement;url:string}|null>(null),playRequest=useRef(0);
- const [playbackError,setPlaybackError]=useState(false),[runError,setRunError]=useState(false);
+ const binding=useRef<PlaybackLease|null>(null),generation=useRef(0);
+ const [playbackError,setPlaybackError]=useState(false),[metadataReady,setMetadataReady]=useState(false),[runError,setRunError]=useState(false);
  const limits=plans[account?.plan??'free'];
  const microphone=useMicrophone(recording=>select([recording],true),limits.recording_minutes*60);
  const capturing=microphone.phase!=='idle',locked=switching||busy||capturing;
@@ -44,30 +45,59 @@ export default function Desk(){
  const entries=items.current,current=replacing?undefined:entries[index],file=current?.file,rows=current?.edited??current?.rows??[],seconds=(current?.frame??0)/16000,complete=current?.complete;
  const previewKey=current?.previewKey,decodedDuration=current?.duration??0;
  useEffect(()=>{let mounted=true;void readAccount().then(a=>{if(mounted)setAccount(a)}).catch(()=>{});return()=>{mounted=false;selection.current++;active.current?.abort()}},[]);
- useEffect(()=>{
+ useLayoutEffect(()=>{
   const player=audio.current;
-  setDuration(decodedDuration);setNow(0);setPlaying(false);setPlaybackError(false);
+  setDuration(decodedDuration);setNow(0);setPlaying(false);setPlaybackError(false);setMetadataReady(false);
   if(!file||!player)return;
-  const url=URL.createObjectURL(file),owner={player,url};
-  binding.current=owner;player.src=url;player.load();
+  const url=URL.createObjectURL(file);
+  const owner:PlaybackLease={player,url,generation:++generation.current,attempt:0,disposed:false,mime:file.type};
+  binding.current=owner;
+  // Assigning src already starts resource selection. A second load() here
+  // can abort a play request made as soon as the new control is visible.
+  player.src=url;
   return()=>{
-   if(binding.current===owner){binding.current=null;playRequest.current++}
-   // This closure owns exactly one element/source pair, never its successor.
+   if(owner.disposed)return;
+   owner.disposed=true;owner.attempt++;
+   if(binding.current===owner)binding.current=null;
+   // Detach only this lease, before revoking its URL. Never consult a new
+   // element through audio.current while disposing an older recording.
    if(player.src===url){player.pause();player.removeAttribute('src');player.load()}
    URL.revokeObjectURL(url);
   };
  },[file,previewKey,decodedDuration]);
- function owns(player:HTMLAudioElement){
-  const owner=binding.current;
-  return !!owner&&owner.player===player&&audio.current===player&&player.src===owner.url;
+ function owns(player:HTMLAudioElement,owner=binding.current):owner is PlaybackLease{
+  return !!owner&&!owner.disposed&&binding.current===owner&&owner.player===player&&audio.current===player&&player.src===owner.url&&(!player.currentSrc||player.currentSrc===owner.url);
  }
  function pausePreview(){
-  playRequest.current++;
-  const player=audio.current;
-  if(player&&owns(player)){player.pause();setPlaying(false);setNow(player.currentTime)}
+  const owner=binding.current;
+  if(!owner||!owns(owner.player,owner))return;
+  owner.attempt++;
+  const player=owner.player;
+  player.pause();setPlaying(false);setNow(player.currentTime);
  }
  function readDuration(player:HTMLAudioElement){
-  if(owns(player))setDuration(Number.isFinite(player.duration)&&player.duration>0?player.duration:decodedDuration);
+  if(!owns(player))return;
+  // A streaming WebM can report Infinity even though the complete captured
+  // file has already been decoded and its real duration is known.
+  setDuration(Number.isFinite(player.duration)&&player.duration>0?player.duration:decodedDuration);
+  if(player.readyState>=1)setMetadataReady(true);
+ }
+ function playbackFailure(player:HTMLAudioElement,operation:'play'|'media'|'seek',reason?:unknown,activation?:{trusted:boolean;active?:boolean}){
+  const owner=binding.current;
+  if(!owner||!owns(player,owner))return;
+  const mediaError=player.error;
+  const exception=reason&&typeof reason==='object'?reason as {name?:unknown;message?:unknown}:null;
+  // Deliberately exclude the Blob URL, file name, media bytes and transcript.
+  console.error('[desk:playback] '+JSON.stringify({operation,generation:owner.generation,attempt:owner.attempt,mime:owner.mime,activation,
+   name:exception?.name?String(exception.name):undefined,message:exception?.message?String(exception.message):typeof reason==='string'?reason:undefined,
+   mediaCode:mediaError?.code,mediaMessage:mediaError?.message,readyState:player.readyState,networkState:player.networkState,paused:player.paused,ended:player.ended,currentTime:player.currentTime}));
+  if(!player.paused)player.pause();
+  setPlaying(false);setPlaybackError(true);
+ }
+ function playingNow(player:HTMLAudioElement){
+  if(!owns(player)||player.paused||player.ended||player.error)return;
+  if(locked||active.current){pausePreview();return}
+  readDuration(player);setPlaying(true);setPlaybackError(false);setNow(player.currentTime);
  }
  function resetProgress(){setBytes(0);setModelSize(0);setStatus('');setRunError(false)}
  async function select(files:File[],recorded=false){
@@ -93,7 +123,10 @@ export default function Desk(){
    items.current=files.map((file,i)=>({file,rows:[],frame:0,complete:false,recorded,duration:durations[i],previewKey:`${nextBatch.id}-${i}`}));
    setIndex(0);setFormat('txt');resetProgress();draw();return true;
   }catch(error){
-   if(request===selection.current&&!c.signal.aborted)setStatus(validated?ui.closeBatchFailed:error instanceof RangeError?ui.recordingTooLong:recorded?'':ui.invalidRecording);
+   if(request===selection.current&&!c.signal.aborted){
+    if(recorded&&!validated)console.error('[desk:recording] '+JSON.stringify({operation:'validate',name:error instanceof Error?error.name:'UnknownError',message:error instanceof Error?error.message:undefined,mime:files[0]?.type}));
+    setStatus(validated?ui.closeBatchFailed:error instanceof RangeError?ui.recordingTooLong:recorded?'':ui.invalidRecording);
+   }
    return false;
   }finally{
    if(active.current===c)active.current=null;
@@ -181,16 +214,23 @@ export default function Desk(){
    setStatus(c.signal.aborted?'Stopped. Completed passages are kept.':`${ui.transcriptionFailed}${e instanceof Error&&e.message?' '+e.message:''}`);
   }finally{if(active.current===c)active.current=null;setBusy(false)}
  }
- async function play(){
-  const a=audio.current;if(!a||!owns(a)||locked||active.current)return;
+ async function play(trusted:boolean){
+  const a=audio.current,owner=binding.current;
+  if(!a||!owner||!owns(a,owner)||locked||active.current)return;
   if(!a.paused){pausePreview();return}
-  const request=++playRequest.current;
+  const request=++owner.attempt;
+  const activation={trusted,active:navigator.userActivation?.isActive};
   try{
-   if(playbackError||a.error){setPlaybackError(false);a.load()}
-   if(a.ended||(duration>0&&a.currentTime>=duration))a.currentTime=0;
+   // Only an explicit retry of a failed media resource needs a reload.
+   // Policy/gesture rejections do not invalidate a perfectly good source.
+   if(a.error){setMetadataReady(false);a.load()}
+   else if(a.ended||(duration>0&&a.currentTime>=duration))a.currentTime=0;
+   // Call play directly in the click stack, even if buffering is pending.
+   // The native promise, not a timer or canplay callback, owns that wait.
    await a.play();
-  }catch{
-   if(request===playRequest.current&&owns(a)&&a.paused&&!active.current){setPlaying(false);setPlaybackError(true)}
+   if(owns(a,owner)&&request===owner.attempt)playingNow(a);
+  }catch(reason){
+   if(owns(a,owner)&&request===owner.attempt)playbackFailure(a,'play',reason,activation);
   }
  }
  const unaligned=current?.unaligned!==undefined;
@@ -259,15 +299,17 @@ export default function Desk(){
     </div>}
     {entries.length>1&&<ol className="desk-queue">{entries.map((v,i)=><li key={i}><button type="button" disabled={locked} aria-pressed={index===i} onClick={()=>showEntry(i)}>{v.file.name} · {v.complete?'Ready':v.frame?'In progress':'Queued'}</button></li>)}</ol>}
     {file&&<div className="desk-player" key={previewKey} role="group" aria-label={ui.audioPreview}>
-     <audio key={previewKey} ref={audio} preload="metadata"
-      onLoadedMetadata={e=>readDuration(e.currentTarget)} onDurationChange={e=>readDuration(e.currentTarget)}
+     <audio key={previewKey} ref={audio} preload={current?.recorded?'auto':'metadata'}
+      onLoadedMetadata={e=>readDuration(e.currentTarget)} onDurationChange={e=>readDuration(e.currentTarget)} onCanPlay={e=>readDuration(e.currentTarget)}
       onTimeUpdate={e=>{const a=e.currentTarget;if(owns(a))setNow(a.currentTime)}}
-      onPlay={e=>{const a=e.currentTarget;if(!owns(a))return;if(locked||active.current){a.pause();return}setPlaying(!a.paused);setPlaybackError(false)}}
-      onPause={e=>{const a=e.currentTarget;if(owns(a)){setPlaying(false);setNow(a.currentTime)}}}
-      onEnded={e=>{const a=e.currentTarget;if(owns(a)){setPlaying(false);setNow(a.currentTime)}}}
-      onError={e=>{const a=e.currentTarget;if(owns(a)){setPlaying(false);setPlaybackError(true)}}}/>
-     <button type="button" disabled={locked} onClick={()=>void play()}><Mark name={playing?'pause':'play'}/>{playbackError?ui.tryAgain:playing?ui.pause:ui.play}</button>
-     <input aria-label={ui.playbackPosition} type="range" min={0} max={duration||1} step="any" value={Math.min(now,duration||1)} aria-valuetext={`${clock(now)} / ${clock(duration)}`} disabled={locked||!duration} onChange={e=>{const a=audio.current;if(a&&owns(a)&&!locked&&duration>0){const target=e.currentTarget.valueAsNumber;if(target>=duration)pausePreview();try{a.currentTime=target;setNow(a.currentTime)}catch{setPlaybackError(true)}}}}/>
+      onSeeked={e=>{const a=e.currentTarget;if(owns(a))setNow(a.currentTime)}}
+      onPlay={e=>{const a=e.currentTarget;if(owns(a)&&!a.paused&&(locked||active.current))pausePreview()}}
+      onPlaying={e=>playingNow(e.currentTarget)}
+      onPause={e=>{const a=e.currentTarget;if(owns(a)&&a.paused){setPlaying(false);setNow(a.currentTime)}}}
+      onEnded={e=>{const a=e.currentTarget;if(owns(a)&&a.ended){setPlaying(false);setNow(a.currentTime);readDuration(a)}}}
+      onError={e=>{const a=e.currentTarget;if(owns(a)&&a.error)playbackFailure(a,'media')}}/>
+     <button type="button" disabled={locked} onClick={e=>void play(e.isTrusted)}><Mark name={playing?'pause':'play'}/>{playbackError?ui.tryAgain:playing?ui.pause:ui.play}</button>
+     <input aria-label={ui.playbackPosition} type="range" min={0} max={duration||1} step="any" value={Math.min(now,duration||1)} aria-valuetext={`${clock(now)} / ${clock(duration)}`} disabled={locked||!duration||!metadataReady} onChange={e=>{const a=audio.current;if(a&&owns(a)&&!locked&&metadataReady&&duration>0){const target=e.currentTarget.valueAsNumber;if(target>=duration)pausePreview();try{a.currentTime=target;setNow(a.currentTime)}catch(reason){playbackFailure(a,'seek',reason)}}}}/>
      <span className="desk-playtime">{clock(now)} / {clock(duration)}</span>
      {playbackError&&<p role="alert">{ui.playbackFailed}</p>}
     </div>}
