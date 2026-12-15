@@ -33,21 +33,32 @@ function timestamp(seconds:number){
 function editedCues(rows:Segment[],draft:string):Segment[]{
  if(draft===plain(rows))return rows;
  const lines=draft.split('\n');
- if(lines.length===rows.length)return rows.map((row,i)=>({...row,text:lines[i]}));
- // Anchor unchanged leading and trailing cues. Extra lines share the affected
- // real interval; merged lines span original boundaries, never invented times.
- let first=0,last=rows.length,to=lines.length;
- while(first<last&&first<to&&rows[first].text===lines[first])first++;
- while(last>first&&to>first&&rows[last-1].text===lines[to-1]){last--;to--}
- if(first===last&&first<to){
-  if(first>0)first--;
-  else {last++;to++}
+ // A recognition interval can itself contain line breaks. Keep its lines
+ // together when words elsewhere in the full-width editor are corrected.
+ const widths=rows.map(row=>row.text.split('\n').length);
+ if(lines.length===rows.length&&widths.every(n=>n===1))return rows.map((row,i)=>({...row,text:lines[i]}));
+ const matches=(i:number,from:number)=>lines.slice(from,from+widths[i]).join('\n')===rows[i].text;
+ // Anchor unchanged whole cues at both ends before distributing edited lines.
+ let first=0,last=rows.length,from=0,to=lines.length;
+ while(first<last&&from+widths[first]<=to&&matches(first,from)){
+  from+=widths[first];first++;
+ }
+ while(last>first&&to-widths[last-1]>=from&&matches(last-1,to-widths[last-1])){
+  last--;to-=widths[last];
+ }
+ if(first===last&&from<to){
+  if(first>0){first--;from-=widths[first]}
+  else {to+=widths[last];last++}
  }
  const cues=rows.slice(0,first);
- const count=Math.min(last-first,to-first);
+ const count=Math.min(last-first,to-from);
  for(let i=0;i<count;i++){
   const at=first+i,final=i===count-1;
-  cues.push({start:rows[at].start,end:rows[final?last-1:at].end,text:final?lines.slice(at,to).join('\n'):lines[at]});
+  // Reserve a line for each remaining cue. Insertions share a real interval;
+  // merges span existing boundaries rather than estimating new timestamps.
+  const stop=final?to:Math.min(from+widths[at],to-(count-i-1));
+  cues.push({start:rows[at].start,end:rows[final?last-1:at].end,text:lines.slice(from,stop).join('\n')});
+  from=stop;
  }
  return cues.concat(rows.slice(last));
 }
