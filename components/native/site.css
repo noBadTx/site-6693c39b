@@ -73,7 +73,11 @@ body{background:#f6f8ef;color:#192419;font:16px/1.55 Arial,sans-serif}.folio{dis
  .home .desk .desk-export>button{flex:1 1 auto}
 }
 /* The shared source, player and editor use the article's full width. */
+body:has(main.folio.home){background:#fff}
 .folio.home form.desk{box-sizing:border-box;border-top:0;margin:0 0 24px;padding-top:0}
+.folio.home>section[aria-labelledby=about-tool]{padding-top:0}
+.folio.home>section,.home .desk .desk-output{box-sizing:border-box;width:100%;min-width:0}
+.home .desk textarea.desk-editor{overflow-y:auto}
 .home .source-choice [role=tab]{background:transparent;border-inline:0;border-top:0;border-radius:0;color:#60735b;font-weight:500}
 .home .source-choice [aria-selected=true]{color:#30542d;border-bottom-color:#30542d;font-weight:700}
 .home .desk-input{box-sizing:border-box;width:100%;min-height:184px;gap:12px;padding:16px 20px;background:#fafcf8;border:1.5px dashed #90aa83;border-radius:11px}
