@@ -20,8 +20,10 @@ assert.deepEqual(JSON.parse(read('lib/site-config.json')).analyticsTags, {ga4:'G
 // never write the original design to a repository or static output directory.
 if (process.argv.includes('--v4-stdin')) {
   const acceptance = JSON.parse(readFileSync(0, 'utf8'));
+  const inline = Array.isArray(acceptance) ? acceptance : acceptance.inline;
+  assert.ok(Array.isArray(inline), 'Supply the private acceptance array or an object with inline and originalHtmlParts');
   function original(kind, count) {
-    const parts = acceptance.filter(value => typeof value === 'string' && value.startsWith(`【V4原始设计资料 ${kind} `));
+    const parts = inline.filter(value => typeof value === 'string' && value.startsWith(`【V4原始设计资料 ${kind} `));
     assert.equal(parts.length, count, `Missing ${kind} parts`);
     return parts.map((part, i) => {
       const end = part.indexOf('】\n');
@@ -30,9 +32,20 @@ if (process.argv.includes('--v4-stdin')) {
     }).join('');
   }
   const html = original('html', 11), instructions = original('instructions', 4);
-  assert.equal(html.length, 15283);assert.equal(html.slice(0,7967).length,7967);assert.equal(html.slice(7967).length,7316);
+  assert.equal(html.length, 15283, 'Unexpected V4 HTML length including CRLF');
   assert.ok(html.startsWith('<!doctype html>\r\n') && html.endsWith('</script></html>'));
-  assert.equal(instructions.length, 5695);assert.ok(instructions.includes('\r\n'));
+  assert.ok(!/(^|[^\r])\n|\r(?!\n)/.test(html), 'V4 HTML line endings were changed');
+  assert.equal(instructions.length, 5695, 'Unexpected V4 instructions length');
+  assert.ok(instructions.includes('\r\n') && instructions.includes('## TXT / SRT 的显示与导出'));
+  // The historical 7967/7316 boundary cannot be authenticated by slicing
+  // the new inline fragments. Compare the original pair only if supplied
+  // privately through stdin; never print the document in an assertion.
+  if (Array.isArray(acceptance.originalHtmlParts)) {
+    const pair = acceptance.originalHtmlParts;
+    assert.equal(pair.length, 2);
+    assert.equal(pair[0].length, 7967);assert.equal(pair[1].length, 7316);
+    assert.ok(pair.join('') === html, 'Historical HTML differs from the inline handoff');
+  }
 }
 assert.doesNotMatch(desk + read('content/home.json'), /exampleRecording|exampleFile|loadExample|northanger|try an example recording/i);
 for (const path of ['lib/northanger-example.ts','public/examples/northanger-abbey.wav']) assert.ok(!existsSync(path), path);
@@ -122,12 +135,24 @@ const rows = [
   {start: 59.875, end: 61.005, text: '最后一句'},
 ];
 const expectedSrt = (first, last) => `1\n00:00:01,125 --> 00:00:03,375\n${first}\n\n2\n00:00:59,875 --> 00:01:01,005\n${last}`;
-assert.equal(batch.transcript(rows), '你好\n最后一句');
+assert.equal(batch.transcript(rows), '你好 最后一句');
 assert.equal(batch.subtitles(rows), expectedSrt('你好', '最后一句'));
 assert.equal(batch.subtitles([]), null);
 assert.equal(batch.subtitles([{start: 3, end: 3, text: 'bad'}]), null);
-const corrected = batch.editTranscript({rows}, '你好，世界\n修订后的结尾');
+assert.equal(batch.subtitles([{start: NaN, end: 3, text: 'bad'}]), null);
+assert.equal(batch.subtitles([{start: 1, end: Infinity, text: 'bad'}]), null);
+const firstCorrection = batch.editTranscript({rows}, '你好，世界 最后一句');
+const corrected = batch.editTranscript({rows, edited:firstCorrection}, '你好，世界 修订后的结尾');
 assert.equal(batch.subtitles(corrected), expectedSrt('你好，世界', '修订后的结尾'));
+assert.equal(batch.editTranscript({rows}, '完全不同的内容\n另一段新内容'), undefined, 'Equal line count must not authorize an unrelated rewrite');
+assert.equal(batch.editTranscript({rows}, '你好最后一句'), undefined, 'Removing a cue separator must not merge two real intervals');
+assert.equal(batch.editTranscript({rows:rows.slice(0,1)}, 'An entirely unrelated replacement paragraph with no retained timing anchor.'), undefined);
+const repeated = [{start:0,end:1,text:'go'}, {start:2,end:3,text:'go'}];
+assert.equal(batch.editTranscript({rows:repeated}, 'go'), undefined, 'Repeated words must not select an arbitrary interval');
+const english = [{start:0.2,end:1.1,text:'Hello'}, {start:1.7,end:2.8,text:'world.'}];
+assert.equal(batch.transcript(english), 'Hello world.');
+const punctuation = batch.editTranscript({rows:english}, 'Hello, world.');
+assert.equal(batch.subtitles(punctuation), '1\n00:00:00,200 --> 00:00:01,100\nHello,\n\n2\n00:00:01,700 --> 00:00:02,800\nworld.');
 assert.equal(batch.editTranscript({rows}, '合并后的正文'), undefined, 'Do not invent alignment over the gap between unrelated cues');
 assert.equal(batch.editTranscript({rows}, '第一句\n\n最后一句'), undefined);
 assert.equal(batch.subtitles([{start:4,end:5,text:'late'},{start:1,end:3,text:'early'}]), null);
@@ -135,16 +160,21 @@ assert.equal(batch.subtitles([{start:0,end:1,text:'one\n\ntwo'}]), null);
 assert.equal(batch.clock(2.1), '00:02');
 assert.equal(batch.clock(63), '01:03');
 const revised = expectedSrt('你好，世界', '字幕修订');
-assert.equal(batch.transcript(batch.editSubtitles(corrected, revised)), '你好，世界\n字幕修订');
+assert.equal(batch.transcript(batch.editSubtitles(corrected, revised)), '你好，世界 字幕修订');
+const multiline = expectedSrt('你好，\n世界', '字幕修订');
+const multilineRows = batch.editSubtitles(corrected, multiline);
+assert.equal(batch.transcript(multilineRows), '你好，\n世界 字幕修订');
+assert.equal(batch.subtitles(batch.editTranscript({rows, edited:multilineRows}, '你好，\n世界 字幕更正')), expectedSrt('你好，\n世界', '字幕更正'));
 for (const invalid of ['你好，世界\n字幕修订', revised.replace('59,875', '58,875'), revised.replace('2\n00:', '3\n00:')]) {
   assert.equal(batch.editSubtitles(corrected, invalid), undefined, 'Do not invent or silently change cue times/numbers');
 }
-assert.equal(batch.transcript(rows), '你好\n最后一句', 'Edits must not mutate recognition rows');
+assert.equal(batch.transcript(rows), '你好 最后一句', 'Edits must not mutate recognition rows');
+assert.equal(batch.subtitles(rows), expectedSrt('你好', '最后一句'), 'Recognition timecodes and bodies must remain intact');
 
 // A small hook/JSX driver exercises the real Desk event handlers. Re-render at
 // explicit event boundaries; only the media device, decoder and inference are fixtures.
 const slots = [], effects = [];
-let cursor = 0, tree, player, focused;
+let cursor = 0, tree, player, focused, pickerClicks = 0;
 function useRef(initial) { return slots[cursor++] ??= {current: initial}; }
 function useState(initial) {
   const slot = useRef(initial);
@@ -204,6 +234,7 @@ function render() {
   if (!all('audio').length && player) { player.ref.current = null; player = undefined; }
   for (const {type, p} of nodes()) {
     if (typeof p.ref === 'function') p.ref({focus() { focused = p.id; }});
+    if (type === 'input' && p.type === 'file' && p.ref) p.ref.current = {click() { pickerClicks++; }};
     if (type === 'audio' && p.ref) {
       if (!player || player.key !== p.key) player = {
         key: p.key, ref: p.ref, paused: true, currentTime: 0, duration: 63, plays: 0, pauses: 0, ended: false,
@@ -233,6 +264,7 @@ function checkSource(selected) {
   for (const [i, source] of ['file', 'microphone'].entries()) {
     const active = source === selected, tab = list[i].p;
     assert.equal(radios[i].p.type, 'radio');
+    assert.equal(radios[i].p.hidden, true, 'Only the keyboard tabs should be visible');
     assert.equal(radios[i].p.value, source);
     assert.equal(radios[i].p.checked, active);
     assert.equal(tab['aria-selected'], active);
@@ -294,7 +326,7 @@ function edit(value) {
   editor().p.onChange({currentTarget: {value}});
   render();
 }
-async function checkPayload(format, expected) {
+async function checkPayload(format, expected, basename = 'clip') {
   checkEditor(format, expected);
   const beforeCopy = copies.length, beforeDownload = downloads.length;
   await click(format === 'TXT' ? 'Copy text' : 'Copy SRT');
@@ -303,10 +335,12 @@ async function checkPayload(format, expected) {
   assert.equal(copies.length, beforeCopy + 1);
   assert.equal(downloads.length, beforeDownload + 1);
   const {name, blob} = downloads.at(-1);
-  assert.equal(name, `clip.${format.toLowerCase()}`);
+  assert.equal(name, `${basename}.${format.toLowerCase()}`);
   assert.equal(blob.type, format === 'TXT' ? 'text/plain;charset=utf-8' : 'application/x-subrip;charset=utf-8');
   assert.equal(copies.at(-1), expected, 'Clipboard must use the edited value');
   assert.equal(await blob.text(), copies.at(-1), 'Downloaded bytes and clipboard must agree');
+  assert.deepEqual(Buffer.from(await blob.arrayBuffer()), Buffer.from(expected, 'utf8'), 'Download must contain the exact editor payload as UTF-8');
+  assert.equal(editor().p.value, copies.at(-1), 'Export must not rewrite the current editor');
 }
 
 render();
@@ -319,6 +353,14 @@ assert.equal(input('file').p['aria-label'], 'Choose audio file');
 assert.ok(submit().p.disabled);
 assert.equal(all('select')[0].p.value, 'tiny');
 assert.equal(all('select')[1].p.value, 'en');
+assert.deepEqual(all('select').map(n => n.p.id), ['speech-model','recording-language']);
+assert.deepEqual(all('option',all('select')[0]).map(n => [n.p.value,text(n)]), [['tiny','Fast'],['small','Accurate']]);
+assert.ok(!text(tree).includes(ui.speechScope));
+const idlePanel = panel();
+idlePanel.p.onClick({target:idlePanel,currentTarget:idlePanel});
+assert.equal(pickerClicks, 1, 'The file panel background opens the picker');
+group('desk-upload-target').p.onClick();
+assert.equal(pickerClicks, 2, 'The native upload button is independently keyboard operable');
 // Compare only the tool's idle copy, not unrelated homepage article text.
 assert.equal(input('file').p.hidden, true);
 const uploadCopy = 'Click to upload an audio file MP3, WAV, M4A or FLAC';
@@ -327,6 +369,9 @@ assert.equal(text(tree), idleCopy, 'No legacy heading, duration, example or lang
 assert.equal(all('h2').length + all('h3').length, 0);
 keyTab('ArrowRight', 'microphone');
 assert.equal(text(tree), idleCopy.replace(uploadCopy, 'Record your audio Start recording'), 'The shared panel must show V4 microphone controls');
+const micPanel = panel();
+micPanel.p.onClick({target:micPanel,currentTarget:micPanel});
+assert.equal(pickerClicks, 2);assert.equal(grantMicrophone, undefined, 'Microphone panel whitespace cannot start capture');
 keyTab('ArrowLeft', 'file');
 keyTab('End', 'microphone');
 keyTab('Home', 'file');
@@ -352,7 +397,14 @@ if (process.argv.includes('--export')) {
   }
   const file = one(tags.filter(tag => /^<input\b/.test(tag) && tag.includes('type="file"')), 'exported file picker');
   assert.ok(file.includes('aria-label="Choose audio file"') && /\bhidden\b/.test(file));
-  assert.match(read('dist/index.html'), /<h1\b[^>]*>Audio to Text<\/h1>/);
+  const exported = read('dist/index.html');
+  assert.match(exported, /<h1\b[^>]*>Audio to Text<\/h1>/);
+  const article = exported.slice(exported.indexOf(form)+form.length).split('</main>')[0].replace(/<!--[\s\S]*?-->/g, '');
+  assert.match(article, /<h2\b[^>]*id="about-tool"[^>]*>About this tool<\/h2>/);
+  assert.ok(article.includes(ui.speechScope), 'The original-language explanation belongs after the tool, not in form controls');
+  assert.ok(!form.includes(ui.speechScope));
+  assert.equal(tags.filter(tag => tag.includes('id="speech-model"')).length, 1);
+  assert.ok(form.indexOf('id="speech-model"') < form.indexOf('id="recording-language"'));
   assert.doesNotMatch(read('dist/index.html'), /timestamped segment|select a timestamp|edit the segment|V4 review prototype/i);
   assert.ok(form.indexOf(exportedPanel) < form.indexOf(file));
   assert.match(one(tags.filter(tag => /^<button\b/.test(tag) && tag.includes('type="submit"')), 'exported manual action'), /\bdisabled\b/);
@@ -405,6 +457,11 @@ audioEvent('onTimeUpdate');
 assert.equal(input('range').p.value, 32.75, 'Progress must follow the media clock');
 input('range').p.onChange({currentTarget: {valueAsNumber: 60.25}});
 assert.equal(player.currentTime, 60.25, 'Seeking must update the media element');
+const transportPanel=panel(), pickerBeforeTransport=pickerClicks;
+for (const target of [group('desk-player'),input('range'),button('Pause')]) {
+  transportPanel.p.onClick({target,currentTarget:transportPanel});
+}
+assert.equal(pickerClicks,pickerBeforeTransport,'Bubbling preview interactions must never open the picker');
 const pauses = player.pauses;
 await click('Pause');
 assert.equal(player.pauses, pauses + 1);
@@ -422,6 +479,20 @@ assert.equal(first.options.model, 'tiny');
 assert.equal(first.options.language, 'en');
 assert.equal(first.options.resumeFrame, 0);
 noResult();
+// Dispatch conflicting actions even though the rendered controls are disabled.
+const lockedPanel=panel();
+lockedPanel.p.onClick({target:lockedPanel,currentTarget:lockedPanel});
+assert.equal(pickerClicks,pickerBeforeTransport);
+tabs()[1].p.onClick({preventDefault(){}});
+all('select')[0].p.onChange({target:{value:'small'}});
+all('select')[1].p.onChange({target:{value:'zh'}});
+input('file').p.onChange({currentTarget:{files:[audioFile('locked.wav')],value:'chosen'}});
+tree.p.onSubmit({preventDefault(){}});
+await flush();checkLocked();
+assert.equal(jobs.length,1,'Locked handlers must not start a second job');
+assert.equal(panel().p['data-source'],'file');
+assert.equal(player.src,firstUrl);assert.equal(urls.get(firstUrl),clip);
+assert.deepEqual(all('select').map(n=>n.p.value),['tiny','en']);
 first.options.onChunk(rows.slice(0, 1), 64000, 1008000);
 render();
 checkLocked();
@@ -430,13 +501,23 @@ assert.ok(first.options.signal.aborted);
 assert.equal(text(submit()), 'Continue');
 const resumed = await start();
 assert.equal(resumed.options.resumeFrame, 64000);
+resumed.options.onStage('Recognizing English speech…');
+first.options.onStage('Stale loading state');
+first.options.onBytes(99,100);
+first.options.onChunk([{start:5,end:7,text:'stale'}],112000,1008000);
+render();
+assert.equal(text(role('status')),'Recognizing English speech…','Retired callbacks must not overwrite the resumed job');
+assert.equal(editor().p.value,'你好');
+resumed.options.onChunk(rows.slice(1), 1008000, 1008000);
 resumed.options.onChunk(rows.slice(1), 1008000, 1008000);
 resumed.resolve();
 await flush();
 for (const name of ['task_start', 'task_complete']) assert.ok(events.some(([event, data]) => event === name && data.tool === 'transcribe'), `Missing ${name} telemetry`);
-checkEditor('TXT', '你好\n最后一句');
-edit('你好，世界\n修订后的结尾');
-await checkPayload('TXT', '你好，世界\n修订后的结尾');
+checkEditor('TXT', '你好 最后一句');
+assert.doesNotMatch(editor().p.value,/-->|\d{2}:\d{2}:\d{2},\d{3}/);
+edit('你好，世界 最后一句');
+edit('你好，世界 修订后的结尾');
+await checkPayload('TXT', '你好，世界 修订后的结尾');
 await click('Play');audioEvent('onPlay');
 const positionBeforeFormat = player.currentTime;
 chooseFormat('srt');
@@ -451,10 +532,25 @@ edit(revised);
 await checkPayload('SRT', revised);
 edit(revised.replace('59,875', '58,875'));
 assert.ok(button('Copy SRT').p.disabled && button('Download SRT').p.disabled);
-await click(ui.restoreSubtitles);
+const blockedCopies=copies.length, blockedDownloads=downloads.length;
+button('Copy SRT').p.onClick();button('Download SRT').p.onClick();
+outputFormat().p.onChange({target:{value:'txt'}});render();
+assert.equal(outputFormat().p.value,'srt');
+assert.equal(editor().p.value,revised.replace('59,875','58,875'));
+assert.equal(copies.length,blockedCopies);assert.equal(downloads.length,blockedDownloads);
+confirmReplacement=false;await click(ui.restoreSubtitles);
+assert.equal(editor().p.value,revised.replace('59,875','58,875'),'Declining restoration retains the incomplete edit');
+confirmReplacement=true;await click(ui.restoreSubtitles);
 checkEditor('SRT', revised);
+edit(multiline);
+await checkPayload('SRT', multiline);
 chooseFormat('txt');
-await checkPayload('TXT', '你好，世界\n字幕修订');
+await checkPayload('TXT', '你好，\n世界 字幕修订');
+edit('你好，世界 字幕修订');
+await checkPayload('TXT', '你好，世界 字幕修订');
+chooseFormat('srt');checkEditor('SRT',revised);chooseFormat('txt');
+assert.equal(player.paused,false);assert.equal(player.currentTime,positionBeforeFormat);
+assert.equal(player.src,firstUrl);
 edit('无法可靠对齐的合并正文');
 assert.equal(text(role('alert')), ui.alignmentError);
 assert.equal(editor().p.value, '无法可靠对齐的合并正文');
@@ -464,7 +560,11 @@ assert.equal(outputFormat().p.value, 'txt', 'Even a dispatched change must not e
 await click('Copy text');await click('Download TXT');
 assert.equal(copies.at(-1), '无法可靠对齐的合并正文');
 assert.equal(await downloads.at(-1).blob.text(), copies.at(-1));
-edit('你好，世界\n字幕修订');
+assert.match(text(role('alert')), /realignment/i);
+confirmReplacement=false;await click(ui.restoreAlignment);
+assert.equal(editor().p.value,'无法可靠对齐的合并正文');
+confirmReplacement=true;
+edit('你好，世界 字幕修订');
 chooseFormat('srt');
 checkEditor('SRT', revised);
 assert.equal(jobs.length, 2, 'Editing or changing format must not schedule inference');
@@ -477,11 +577,19 @@ function preserved() {
   assert.equal(text(submit()), 'Transcribe', 'A completed entry must not become a partial checkpoint');
   assert.equal(jobs.length, 2);
 }
+const beforeCancelTime=player.currentTime;
 await pick();
 preserved();
+assert.equal(player.currentTime,beforeCancelTime);
+await pick(new File([], 'empty.wav', {type:'audio/wav'}));
+assert.equal(text(role('status')),ui.invalidRecording);preserved();
+await pick(new File([Uint8Array.of(42)], 'not-audio.txt', {type:'text/plain'}));
+assert.equal(text(role('status')),ui.invalidRecording);preserved();
 await pick(audioFile('broken.wav', 0));
 assert.equal(text(role('status')), ui.invalidRecording);
 preserved();
+assert.equal(player.currentTime,beforeCancelTime);
+await checkPayload('SRT',revised);
 confirmReplacement = false;
 await pick(audioFile('declined.wav'));
 preserved();
@@ -630,11 +738,27 @@ silent.resolve();await flush();noResult();assert.equal(text(role('status')),ui.n
 const failedJob = await start();failedJob.reject(Error(ui.fastFailed));await flush();
 assert.match(text(role('status')), /Transcription failed\. Please try again\./);
 assert.equal(text(submit()),ui.tryAgain);assert.equal(all('select')[0].p.value,'tiny');
-const retried = await start();retried.options.onChunk(rows,1008000,1008000);retried.resolve();await flush();
-checkEditor('TXT','你好\n最后一句');
-const retainedUrl=player.src;
-await click(ui.microphoneAgain);denyMicrophone(new DOMException('Denied','NotAllowedError'));await flush();
-assert.equal(player.src,retainedUrl);checkEditor('TXT','你好\n最后一句');
+const retried = await start();
+const micRows=[{start:0.125,end:0.75,text:'你好'},{start:1.05,end:2.005,text:'再见'}];
+retried.options.onChunk(micRows,33600,33600);retried.resolve();await flush();
+checkEditor('TXT','你好 再见');
+const micBasename=secondCapture.file.name.replace(/\.[^.]*$/,'');
+edit('你好，朋友 再见');
+await checkPayload('TXT','你好，朋友 再见',micBasename);
+chooseFormat('srt');
+const micSrt='1\n00:00:00,125 --> 00:00:00,750\n你好，朋友\n\n2\n00:00:01,050 --> 00:00:02,005\n再见';
+await checkPayload('SRT',micSrt,micBasename);
+const editedMicSrt=micSrt.replace('再见','下次再见');
+edit(editedMicSrt);await checkPayload('SRT',editedMicSrt,micBasename);
+chooseFormat('txt');await checkPayload('TXT','你好，朋友 下次再见',micBasename);
+chooseFormat('srt');
+const retainedUrl=player.src, retainedJobs=jobs.length;
+await click(ui.microphoneAgain);checkLocked();
+assert.equal(editor().p.value,editedMicSrt,'A pending permission request must not erase edits');
+denyMicrophone(new DOMException('Denied','NotAllowedError'));await flush();
+assert.equal(player.src,retainedUrl);checkEditor('SRT',editedMicSrt);
+assert.equal(jobs.length,retainedJobs);assert.equal(text(role('alert')),ui.microphoneDenied);
+await checkPayload('SRT',editedMicSrt,micBasename);
 const finalCapture = await beginCapture(ui.tryAgain);
 assert.ok(!urls.has(retainedUrl));noResult();
 const staleStop=finalCapture.device.onstop;

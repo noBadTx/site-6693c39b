@@ -39,23 +39,51 @@ export async function authorize(batch:Batch,entries:Entry[],index:number,seconds
 }
 export async function settle(batch:Batch,items:Entry[]){if(!batch.grant||batch.settled)return;const processed=items.reduce((sum,v,i)=>sum+(v.complete?batch.seconds![i]:Math.min(batch.seconds![i],Math.ceil(v.frame/16000))),0);await post('/api/usage/settle',{job_id:batch.id,authorization:batch.grant.authorization,processed_seconds:processed});batch.settled=true}
 export const clock=(n:number)=>`${String(Math.floor(n/60)).padStart(2,'0')}:${String(Math.floor(n%60)).padStart(2,'0')}`;
-export const transcript=(rows:Segment[])=>rows.map(r=>r.text).join('\n');
+// Cue boundaries are timing metadata, not paragraph breaks. Explicit line
+// breaks inside an edited cue remain part of both export formats.
+export const transcript=(rows:Segment[])=>rows.map(r=>r.text).join(' ');
 
-// The last aligned rows are immutable timing anchors. Keep ambiguous TXT
-// drafts separately rather than merging unrelated cues or estimating times.
+function sharedEdges(before:string,after:string){
+ const limit=Math.min(before.length,after.length);
+ let prefix=0,suffix=0;
+ while(prefix<limit&&before[prefix]===after[prefix])prefix++;
+ while(suffix<limit&&before[before.length-1-suffix]===after[after.length-1-suffix])suffix++;
+ return {prefix,suffix};
+}
+
+// A continuous TXT edit is safe only when every possible location of the
+// changed span belongs to one existing cue. In repeated text, the longest
+// prefix and suffix can overlap; include that ambiguity rather than guessing
+// which side of a cue boundary the user meant. Never redistribute words by
+// line count, merge intervals, or interpolate new timestamps.
 export function editTranscript(entry:Entry,value:string):Segment[]|undefined{
- const rows=entry.edited??entry.rows,lines=value.split('\n');
- if(!rows.length||lines.some(line=>!line.trim()||line.includes('-->')))return;
- if(rows.length===1)return [{...rows[0],text:value}];
- const counts=rows.map(row=>row.text.split('\n').length);
- if(lines.length===rows.length)return rows.map((row,i)=>({...row,text:lines[i]}));
- // Preserve explicit multiline cue bodies previously entered in the SRT editor.
- if(lines.length!==counts.reduce((sum,n)=>sum+n,0))return;
- let offset=0;
- return rows.map((row,i)=>{
-  const text=lines.slice(offset,offset+counts[i]).join('\n');offset+=counts[i];
-  return {...row,text};
- });
+ const rows=entry.edited??entry.rows;
+ if(!rows.length||rows.length!==entry.rows.length||value.includes('-->')||value.includes('\r'))return;
+ const before=transcript(rows);
+ if(before===value)return rows.slice();
+ const {prefix,suffix}=sharedEdges(before,value);
+ const first=Math.min(prefix,before.length-suffix);
+ const last=Math.max(prefix,before.length-suffix);
+ let start=0;
+ for(const [i,row] of rows.entries()){
+  const end=start+row.text.length;
+  if(first>=start&&last<=end){
+   const text=value.slice(start,value.length-(before.length-end));
+   if(text.split('\n').some(line=>!line.trim()))return;
+   // A wholesale rewrite is not a correction just because the recognizer
+   // returned one long cue. Compare against the original, not just the
+   // preceding keystroke, so incremental changes cannot bypass this guard.
+   const original=entry.rows[i].text;
+   const edges=sharedEdges(original,text);
+   const retained=Math.min(original.length,text.length,edges.prefix+edges.suffix);
+   const size=Math.max(original.length,text.length);
+   if(size>32&&retained*2<size)return;
+   const next=rows.slice();
+   next[i]={...row,text};
+   return transcript(next)===value?next:undefined;
+  }
+  start=end+1;
+ }
 }
 function timecode(seconds:number){
  const ms=Math.round(seconds*1000);
@@ -66,7 +94,7 @@ export function subtitles(rows:Segment[]):string|null{
  const blocks:string[]=[];let previousStart=-1;
  for(const row of rows){
   const body=row.text;
-  if(body.includes('-->')||body.split('\n').some(line=>!line.trim()))return null;
+  if(body.includes('-->')||body.includes('\r')||body.split('\n').some(line=>!line.trim()))return null;
   if(!Number.isFinite(row.start)||!Number.isFinite(row.end)||row.start<0||row.start<previousStart||Math.round(row.end*1000)<=Math.round(row.start*1000))return null;
   previousStart=row.start;
   blocks.push(`${blocks.length+1}\n${timecode(row.start)} --> ${timecode(row.end)}\n${body}`);

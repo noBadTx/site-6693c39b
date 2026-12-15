@@ -200,11 +200,19 @@ export default function Desk(){
    for(const [i,v] of entries.entries()){
     if(v.complete)continue;
     c.signal.throwIfAborted();setIndex(i);
-    await transcribe(v.file,{model,language,signal:c.signal,maxSeconds:a?.file_limit_seconds??plans.free.recording_minutes*60,streaming:!!a&&a.plan!=='free',resumeFrame:v.frame,beforeRecognize:n=>authorize(batch.current,entries,i,n,a),onStage:setStatus,onBytes:(n,total)=>{setBytes(n);setModelSize(total)},onChunk:(next,end)=>{
-     if(c.signal.aborted||active.current!==c)return;
-     if(v.unaligned!==undefined&&next.length)v.unaligned+=(v.unaligned?'\n':'')+transcript(next);
-     v.rows.push(...next);v.edited?.push(...next);v.frame=end;draw();
-    }});
+    const currentJob=()=>!c.signal.aborted&&active.current===c&&items.current===entries;
+    await transcribe(v.file,{model,language,signal:c.signal,maxSeconds:a?.file_limit_seconds??plans.free.recording_minutes*60,streaming:!!a&&a.plan!=='free',resumeFrame:v.frame,beforeRecognize:n=>authorize(batch.current,entries,i,n,a),
+     onStage:message=>{if(currentJob())setStatus(message)},
+     onBytes:(n,total)=>{if(currentJob()){setBytes(n);setModelSize(total)}},
+     onChunk:(next,end)=>{
+      if(!currentJob()||end<=v.frame)return;
+      // Textareas expose LF line endings. Normalize once, before deriving
+      // either editor, so the copied and downloaded bytes match its value.
+      const received=next.filter(row=>row.text.trim()).map(row=>({...row,text:row.text.replace(/\r\n?/g,'\n')}));
+      if(v.unaligned!==undefined&&received.length)v.unaligned+=(v.unaligned?' ':'')+transcript(received);
+      v.rows.push(...received);v.edited?.push(...received);v.frame=end;draw();
+     }
+    });
     c.signal.throwIfAborted();v.complete=true;draw();
    }
    if(entries.some(e=>e.rows.length))reportSiteEvent('task_complete',{tool:'transcribe'});
@@ -253,11 +261,11 @@ export default function Desk(){
   setStatus('');draw();
  }
  function changeFormat(next:Format){
-  if(locked||invalid||next===format||(next==='srt'&&timed===null))return;
+  if(locked||active.current||invalid||next===format||(next!=='txt'&&next!=='srt')||(next==='srt'&&timed===null))return;
   selection.current++;setFormat(next);setStatus('');
  }
  async function copyText(){
-  if(locked||!canExport)return;
+  if(locked||active.current||!canExport)return;
   const request=selection.current;
   try{
    await navigator.clipboard.writeText(text);
@@ -266,7 +274,7 @@ export default function Desk(){
   }catch{if(request===selection.current)setStatus(ui.copyFailed)}
  }
  function download(){
-  if(locked||!canExport)return;
+  if(locked||active.current||!canExport)return;
   save(new Blob([text],{type:format==='srt'?'application/x-subrip;charset=utf-8':'text/plain;charset=utf-8'}),(file?.name.replace(/\.[^.]*$/,'')||'transcript')+'.'+format);
   reportSiteEvent('export',{tool:'transcribe',format});
  }
@@ -329,7 +337,10 @@ export default function Desk(){
    <textarea className="desk-editor" data-format={format} aria-label={format==='srt'?ui.subtitleEditor:ui.transcriptEditor} readOnly={locked} aria-invalid={invalid} aria-describedby={invalid||unaligned||timed===null?'subtitle-error':undefined} value={text} onFocus={e=>{e.currentTarget.dataset.initialText=text}} onBlur={e=>{if(e.currentTarget.dataset.initialText!==e.currentTarget.value)reportSiteEvent('edit',{tool:'transcribe'});delete e.currentTarget.dataset.initialText}} onChange={e=>edit(e.currentTarget.value)}/>
    {(invalid||unaligned||timed===null)&&<div className="desk-subtitle-error">
     <p id="subtitle-error" role="alert">{invalid?ui.subtitleError:unaligned?ui.alignmentError:ui.timingError}</p>
-    {(invalid||unaligned)&&<button type="button" disabled={locked} onClick={()=>{selection.current++;delete current.invalidSrt;delete current.unaligned;setStatus('');draw()}}>{invalid?ui.restoreSubtitles:ui.restoreAlignment}</button>}
+    {(invalid||unaligned)&&<button type="button" disabled={locked} onClick={()=>{
+     if(locked||active.current||!window.confirm(ui.discardDraft))return;
+     selection.current++;delete current.invalidSrt;delete current.unaligned;setStatus('');draw();
+    }}>{invalid?ui.restoreSubtitles:ui.restoreAlignment}</button>}
    </div>}
    <div className="desk-controls desk-export">
     <div className="desk-formats">
