@@ -3,15 +3,17 @@ import {uiStringsFor} from './ui-strings';
 
 const ui=uiStringsFor('en');
 type Phase='idle'|'requesting'|'recording'|'finishing';
-type Session={stream?:MediaStream;recorder?:MediaRecorder;timer?:ReturnType<typeof setTimeout>};
+type Session={stream?:MediaStream;recorder?:MediaRecorder;timer?:ReturnType<typeof setTimeout>;stoppedAt?:number};
 function release(session:Session){
  clearTimeout(session.timer);
  if(session.recorder){
   const recorder=session.recorder;
   recorder.onstop=recorder.onerror=recorder.ondataavailable=null;
-  if(recorder.state!=='inactive')recorder.stop();
+  session.recorder=undefined;
+  try{if(recorder.state!=='inactive')recorder.stop()}catch{/* The capture device may already have disconnected. */}
  }
- session.stream?.getTracks().forEach(track=>track.stop());
+ const stream=session.stream;session.stream=undefined;
+ stream?.getTracks().forEach(track=>track.stop());
 }
 
 export function useMicrophone(onFile:(file:File)=>Promise<void>,onStatus:(message:string)=>void,maxSeconds:number){
@@ -23,10 +25,12 @@ export function useMicrophone(onFile:(file:File)=>Promise<void>,onStatus:(messag
   live.current=null;release(session);setPhase('idle');onStatus(message);
  }
  function stop(session=live.current){
-  if(!session)return;
+  if(!session||live.current!==session)return;
   if(!session.recorder){end(session,'');return}
-  if(session.recorder.state==='inactive')return;
-  setPhase('finishing');onStatus(ui.microphoneFinishing);session.recorder.stop();
+  if(session.recorder.state==='inactive'||session.stoppedAt!==undefined)return;
+  clearTimeout(session.timer);session.stoppedAt=performance.now();
+  setPhase('finishing');onStatus(ui.microphoneFinishing);
+  try{session.recorder.stop()}catch{end(session,ui.microphoneUnavailable)}
  }
  async function start(){
   if(live.current)return;
@@ -43,7 +47,7 @@ export function useMicrophone(onFile:(file:File)=>Promise<void>,onStatus:(messag
    recorder.onerror=()=>end(session,ui.microphoneUnavailable);
    const started=performance.now();
    recorder.onstop=async()=>{
-    const elapsed=performance.now()-started;
+    const elapsed=(session.stoppedAt??performance.now())-started;
     release(session);
     if(live.current!==session)return;
     setPhase('finishing');onStatus(ui.microphoneFinishing);
@@ -57,8 +61,9 @@ export function useMicrophone(onFile:(file:File)=>Promise<void>,onStatus:(messag
       blob=await fixWebmDuration(blob,elapsed,{logger:false});
      }
      if(live.current!==session)return;
-     await onFile(new File([blob],`${ui.microphoneFile}.${ext}`,{type}));
-     end(session,ui.microphoneReady);
+     try{await onFile(new File([blob],`${ui.microphoneFile}.${ext}`,{type}))}
+     catch{end(session,ui.invalidRecording);return}
+     end(session,'');
     }catch{end(session,ui.microphoneUnavailable)}
    };
    recorder.start(1000);setPhase('recording');onStatus(ui.microphoneRecording);

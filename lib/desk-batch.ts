@@ -1,6 +1,29 @@
 import {plans,deviceUsage,chargeDevice,post,type AccountState} from './allowances';
 import type {Segment} from './media-transcription';
-export type Entry={file:File;rows:Segment[];frame:number;complete:boolean};
+export type Entry={file:File;rows:Segment[];frame:number;complete:boolean;recorded?:boolean;edited?:Segment[];invalidSrt?:string};
+
+// Validate through the same local decoder used by recognition, without loading
+// a model, reserving usage or committing the replacement to the desk.
+export async function validateRecording(file:File,limit:number,streaming:boolean,signal:AbortSignal){
+ signal.throwIfAborted();
+ if(!file.size||(!file.type.startsWith('audio/')&&!/\.(mp3|wav|m4a|flac|ogg|oga|opus|webm|aac|mp4|aif|aiff)$/i.test(file.name)))throw Error('Invalid recording');
+ if(streaming){
+  const {openRecording}=await import('./recording-source');
+  signal.throwIfAborted();
+  const source=await openRecording(file);
+  try{
+   signal.throwIfAborted();
+   if(source.seconds>limit)throw new RangeError('Recording too long');
+   for await(const pcm of source.windows(0,signal)){if(pcm.length)return}
+   throw Error('Empty recording');
+  }finally{source.dispose()}
+ }
+ const data=await file.arrayBuffer();signal.throwIfAborted();
+ const decoded=await new OfflineAudioContext(1,1,16000).decodeAudioData(data);
+ signal.throwIfAborted();
+ if(!decoded.length||!Number.isFinite(decoded.duration)||decoded.duration<=0)throw Error('Empty recording');
+ if(decoded.duration>limit)throw new RangeError('Recording too long');
+}
 export type Batch={id:string;seconds?:number[];grant?:{authorization:string;file_limit_seconds:number};guestCharged?:boolean;settled?:boolean};
 export async function authorize(batch:Batch,entries:Entry[],index:number,seconds:number,account:AccountState|null){
  const n=Math.ceil(seconds),limits=plans[account?.plan??'free'];
@@ -15,6 +38,49 @@ export async function authorize(batch:Batch,entries:Entry[],index:number,seconds
 }
 export async function settle(batch:Batch,items:Entry[]){if(!batch.grant||batch.settled)return;const processed=items.reduce((sum,v,i)=>sum+(v.complete?batch.seconds![i]:Math.min(batch.seconds![i],Math.ceil(v.frame/16000))),0);await post('/api/usage/settle',{job_id:batch.id,authorization:batch.grant.authorization,processed_seconds:processed});batch.settled=true}
 export const clock=(n:number)=>`${Math.floor(n/60)}:${String(Math.floor(n%60)).padStart(2,'0')}`;
-export const transcript=(rows:Segment[])=>rows.map(r=>`[${clock(r.start)}] ${r.text}`).join('\n');
+export const transcript=(rows:Segment[])=>rows.map(r=>r.text).join('\n');
+
+// Original recognition rows remain intact. Ordinary text corrections preserve
+// each cue. A changed line boundary uses the actual outer boundaries of the
+// affected cues, never a guessed division of the recording.
+export function editTranscript(entry:Entry,value:string):Segment[]{
+ const rows=entry.edited??entry.rows,lines=value.split('\n');
+ const aligned=lines.length===entry.rows.length?entry.rows:rows;
+ if(lines.length===aligned.length)return aligned.map((r,i)=>({...r,text:lines[i]}));
+ let head=0,tail=0;
+ while(head<rows.length&&head<lines.length&&rows[head].text===lines[head])head++;
+ while(tail<rows.length-head&&tail<lines.length-head&&rows[rows.length-1-tail].text===lines[lines.length-1-tail])tail++;
+ // Insertions belong to a neighboring real cue, not a synthetic new interval.
+ if(head+tail===rows.length){if(head)head--;else if(tail)tail--}
+ const changed=lines.slice(head,lines.length-tail);
+ const middle=changed.length&&rows.length?[{start:rows[head].start,end:rows[rows.length-1-tail].end,text:changed.join('\n')}]:[];
+ return [...rows.slice(0,head),...middle,...rows.slice(rows.length-tail)];
+}
+function timecode(seconds:number){
+ const ms=Math.round(seconds*1000);
+ const pad=(n:number,width=2)=>String(n).padStart(width,'0');
+ return `${pad(Math.floor(ms/3600000))}:${pad(Math.floor(ms/60000)%60)}:${pad(Math.floor(ms/1000)%60)},${pad(ms%1000,3)}`;
+}
+export function subtitles(rows:Segment[]):string|null{
+ const blocks:string[]=[];
+ for(const row of rows){
+  const body=row.text.split('\n').filter(line=>line.trim()).join('\n');
+  if(!body)continue;
+  if(!Number.isFinite(row.start)||!Number.isFinite(row.end)||row.start<0||Math.round(row.end*1000)<=Math.round(row.start*1000))return null;
+  blocks.push(`${blocks.length+1}\n${timecode(row.start)} --> ${timecode(row.end)}\n${body}`);
+ }
+ return blocks.length?blocks.join('\n\n'):null;
+}
+// Accept only edits whose visible SRT is exactly reproducible from the real
+// cue boundaries. The editor retains incomplete input separately until fixed.
+export function editSubtitles(rows:Segment[],value:string):Segment[]|undefined{
+ const blocks=value.split('\n\n');let i=0;
+ const next=rows.map(row=>{
+  if(!row.text.trim())return row;
+  const block=blocks[i++];
+  return {...row,text:block?.split('\n').slice(2).join('\n')??''};
+ });
+ return i===blocks.length&&subtitles(next)===value?next:undefined;
+}
 export function save(blob:Blob,name:string){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-export async function bundle(batch:Batch,items:Entry[]){await settle(batch,items);const {authorized}=await post<{authorized:boolean}>('/api/usage/bundle',{jobs:[batch.id]});if(!authorized)throw Error('Studio access is required.');const {zipSync,strToU8}=await import('fflate');const files:Record<string,Uint8Array>={};items.forEach((v,i)=>{files[`${i+1}-${v.file.name.replace(/\.[^.]*$/,'').replace(/[^\p{L}\p{N} _-]/gu,'_')}.txt`]=strToU8(transcript(v.rows))});save(new Blob([new Uint8Array(zipSync(files))],{type:'application/zip'}),'edited-transcripts.zip')}
+export async function bundle(batch:Batch,items:Entry[]){await settle(batch,items);const {authorized}=await post<{authorized:boolean}>('/api/usage/bundle',{jobs:[batch.id]});if(!authorized)throw Error('Studio access is required.');const {zipSync,strToU8}=await import('fflate');const files:Record<string,Uint8Array>={};items.forEach((v,i)=>{files[`${i+1}-${v.file.name.replace(/\.[^.]*$/,'').replace(/[^\p{L}\p{N} _-]/gu,'_')}.txt`]=strToU8(transcript(v.edited??v.rows))});save(new Blob([new Uint8Array(zipSync(files))],{type:'application/zip'}),'edited-transcripts.zip')}

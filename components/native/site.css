@@ -31,7 +31,44 @@ body{background:#f6f8ef;color:#192419;font:16px/1.55 Arial,sans-serif}.folio{dis
 .pricing .plan-picker,.pricing .tier-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.pricing .plan-picker{margin-bottom:18px}.pricing .plan-picker h2,.pricing .tier-heading h3{margin:0}.pricing .plan-picker .period-switch{margin:0}.pricing .plan-cards .plan-card{display:flex;flex-direction:column;align-items:stretch;margin:0;border:0;border-radius:8px;background:#fff;padding:22px}.pricing .plan-cards .tier-interview{background:#e6eed8}.pricing .tier-heading span{font-size:13px;color:#374c32}.pricing .tier-fit{margin:8px 0 16px;font-weight:600}.pricing .tier-terms strong{font-size:2.1rem;line-height:1.1;letter-spacing:-.04em}.pricing .tier-terms p{margin:0}.pricing .plan-card ul{margin:16px 0;padding-left:19px}.pricing .plan-card a{align-self:flex-start;margin-top:auto}.pricing.folio details{margin-inline:0;padding-inline:0}.pricing #compare{margin-top:0}.pricing header p{text-wrap:pretty}
 .folio.contact form[data-shipsite-contact]{max-width:72ch;padding-inline:0;border:0;background:transparent}
 .desk-mic{margin-top:10px}.desk-mic button{min-height:44px}.desk-language{margin-top:14px}.desk-language select{display:block;min-height:44px;max-width:100%;padding:6px 32px 6px 10px;border:1px solid #65775d;border-radius:4px;color:#192419;background:#fff;font:inherit}.desk-settings{display:flex;flex-wrap:wrap;gap:0 16px}.desk-settings .desk-language{flex:1 1 auto}.desk-settings select{width:100%}.desk-hints small{display:block;margin-top:5px}.desk-source{gap:14px}
-.home .source-choice{padding:0;border:0;min-inline-size:0;margin:0;display:flex;gap:12px;flex-wrap:wrap}
-.home .source-choice legend{padding:0;font-weight:700;margin-bottom:8px}
-.home .source-choice label{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;color:#30542d;text-decoration:underline;cursor:pointer}
-.home .source-choice input[type=radio]{width:auto;min-height:0;margin:0;accent-color:#365d30}
+/* The transcription tool shares the home article's usable width on both layouts. */
+.folio.home form.desk{width:100%;min-width:0;padding:20px 0 24px;border-inline:0;border-bottom:1px solid #a9b59b;border-radius:0;background:transparent}
+.home .desk .desk-source{grid-template-columns:minmax(0,1fr);gap:14px}
+.home .desk [hidden]{display:none!important}
+.home .source-choice{display:flex;flex-wrap:wrap;gap:6px;min-width:0;border-bottom:1px solid #a8b69c}
+.home .desk .source-choice label{display:block;margin:0;min-width:0}
+.home .source-choice [role=tab]{display:flex;align-items:center;justify-content:center;min-height:46px;padding:8px 18px;border:1px solid transparent;border-bottom:3px solid transparent;border-radius:6px 6px 0 0;color:#30542d;cursor:pointer}
+.home .source-choice [aria-selected=true]{background:#e6efcc;border-bottom-color:#30542d;color:#192419}
+.home .source-choice [aria-disabled=true]{cursor:not-allowed;opacity:.65}
+.home .desk-input{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:center;min-height:92px;padding:16px;background:#eff2e8;border:1px solid #b1bea8;border-radius:8px}
+.home .desk-input :is(.desk-upload,.desk-mic,.desk-file-summary,.desk-player){min-width:0;margin:0}
+.home .desk-input input[type=file]{box-sizing:border-box;margin:0;padding:12px;background:white;min-width:0}
+.home .desk-queue{padding-inline-start:24px;margin:0;display:grid;gap:6px}
+.home .desk-queue button{max-width:100%;overflow-wrap:anywhere;text-align:left}
+.home .desk-player{display:flex;flex-wrap:nowrap;align-items:center;gap:14px}
+.home .desk-player audio{display:none}
+.home .desk-player input[type=range]{flex:1 1 0;min-width:0;width:auto;padding:0;border:0;min-height:44px;margin:0;background:transparent;accent-color:#30542d;cursor:pointer}
+.home .desk-player input[type=range]:disabled{cursor:not-allowed}
+.home .desk-settings{gap:12px 18px;align-items:end}
+.home .desk-settings .desk-language{flex:1 1 210px;min-width:0;margin:0}
+.home .desk-settings .desk-language label{margin:0 0 5px}
+.home .desk #speech-model-help{color:#42553a}
+.home .desk .desk-output{display:block;width:100%;min-width:0;padding:0;margin:20px 0 0;background:transparent;border-radius:0}
+.home .desk textarea.desk-editor{display:block;box-sizing:border-box;width:100%;max-width:100%;min-height:clamp(240px,36vh,520px);padding:16px;font:inherit;line-height:1.65;resize:vertical;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #65775d;border-radius:8px;background:#fff;color:#192419}
+.home .desk textarea.desk-editor[aria-invalid=true]{border-color:#9c3425}
+.home .desk-subtitle-error{color:#832719;margin-top:10px}
+.home .desk .desk-export{margin-top:14px;gap:10px;align-items:center}
+.home .desk-formats{display:inline-flex;gap:4px;margin-right:auto}
+.folio.home .desk .desk-formats button[aria-pressed=true]:not(:disabled),.folio.home .desk .desk-queue button[aria-pressed=true]:not(:disabled){background:#30542d;color:white}
+@media(max-width:600px){
+ .folio.home form.desk{padding-inline:0}
+ .home .desk .source-choice label{flex:1 1 0}
+ .home .source-choice [role=tab]{padding-inline:6px}
+ .home .desk-input{padding:12px}
+ .home .desk-player{gap:10px}
+ .home .desk-controls{gap:10px}
+ .home .desk .desk-editor{font-size:16px}
+ .home .desk textarea.desk-editor{padding:12px;min-height:260px}
+ .home .desk-formats{flex-basis:100%}
+ .home .desk .desk-export>button{flex:1 1 auto}
+}
