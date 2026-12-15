@@ -81,7 +81,6 @@ const strings = load('lib/ui-strings.ts');
 const ui = strings.uiStringsFor('en');
 const allowances = {plans: {free: {batch_limit: 1, recording_minutes: 30}}, readAccount: async () => null};
 const batch = load('lib/desk-batch.ts', {'./allowances': allowances});
-const microphone = load('lib/use-microphone.ts', {'./ui-strings': strings});
 const media = load('lib/media-transcription.ts', {'./ui-strings': strings});
 
 // The expected bytes are independent of the production formatter, including
@@ -142,6 +141,12 @@ const submit = () => one(all('button').filter(n => n.p.type === 'submit'), 'manu
 const panel = () => role('tabpanel');
 const tabs = () => nodes(role('tablist')).filter(n => n.p.role === 'tab');
 const editor = () => one(all('textarea'), 'whole transcript editor');
+// Load the real microphone hook after its React dependency is initialized.
+// Both modules must share the same hook slots and render lifecycle.
+const microphone = load('lib/use-microphone.ts', {
+  react: hooks,
+  './ui-strings': strings,
+});
 const Desk = load('components/native/Desk.tsx', {
   react: hooks,
   '../../lib/desk-batch': batch,
