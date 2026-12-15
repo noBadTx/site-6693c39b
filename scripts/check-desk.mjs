@@ -8,6 +8,30 @@ import ts from 'typescript';
 const read = path => readFileSync(path, 'utf8');
 const desk = read('components/native/Desk.tsx');
 const css = read('components/native/site.css');
+const home = JSON.parse(read('content/home.json'));
+assert.equal(home.h1, 'Audio to Text');
+assert.match(JSON.stringify(home), /Choose the language spoken in your audio\. This tool transcribes speech in its original language; it does not translate\./);
+assert.doesNotMatch(JSON.stringify(home), /timestamped segment|select a timestamp|edit the segment|Record with microphone/i);
+for (const id of ['recording','review','overlapping-speech','interview-notes','save','return']) assert.ok(home.sections.some(section => section.id === id), `Missing article section: ${id}`);
+assert.deepEqual(JSON.parse(read('lib/site-config.json')).analyticsTags, {ga4:'G-QVCNERXR5G',cloudflare:'bab3f26d20534e908674ccaa22cf8248',plausible:{src:'https://plausible.shipsolo.io/js/script.js',domain:'audio2text.co'}});
+// Optional private handoff verification. Read an acceptance array on stdin;
+// never write the original design to a repository or static output directory.
+if (process.argv.includes('--v4-stdin')) {
+  const acceptance = JSON.parse(readFileSync(0, 'utf8'));
+  function original(kind, count) {
+    const parts = acceptance.filter(value => typeof value === 'string' && value.startsWith(`【V4原始设计资料 ${kind} `));
+    assert.equal(parts.length, count, `Missing ${kind} parts`);
+    return parts.map((part, i) => {
+      const end = part.indexOf('】\n');
+      assert.ok(end >= 0 && part.startsWith(`【V4原始设计资料 ${kind} ${i+1}/${count}，`));
+      return part.slice(end + 2);
+    }).join('');
+  }
+  const html = original('html', 11), instructions = original('instructions', 4);
+  assert.equal(html.length, 15283);assert.equal(html.slice(0,7967).length,7967);assert.equal(html.slice(7967).length,7316);
+  assert.ok(html.startsWith('<!doctype html>\r\n') && html.endsWith('</script></html>'));
+  assert.equal(instructions.length, 5695);assert.ok(instructions.includes('\r\n'));
+}
 assert.doesNotMatch(desk + read('content/home.json'), /exampleRecording|exampleFile|loadExample|northanger|try an example recording/i);
 for (const path of ['lib/northanger-example.ts','public/examples/northanger-abbey.wav']) assert.ok(!existsSync(path), path);
 assert.match(read('components/native/Home.tsx'), /<Desk\s*\/>/);
@@ -25,18 +49,23 @@ for (const selector of ['.folio.home form.desk', '.home .desk .desk-output', '.h
 // Compile the candidate modules, not copied versions of their algorithms. Only
 // explicit imports and local boundary doubles are available; no network/model IO.
 const urls = new Map(), downloads = [], copies = [], events = [], jobs = [];
-let serial = 0, confirmReplacement = true, grantMicrophone, recorder;
+let serial = 0, confirmReplacement = true, grantMicrophone, denyMicrophone, recorder;
+let mediaTime = 1000, failStart = false;
+const intervals = new Map();
+function advanceCapture(ms) { mediaTime += ms; for (const tick of intervals.values()) tick(); render(); }
 const context = createContext({
   Blob, File, AbortController, DOMException,
   crypto: {randomUUID: () => `batch-${++serial}`},
-  performance: {now: () => 1000},
+  performance: {now: () => mediaTime},
   setTimeout: () => 1, clearTimeout: () => {},
+  setInterval(fn) { const id = ++serial; intervals.set(id, fn); return id; },
+  clearInterval(id) { intervals.delete(id); },
   window: {confirm: () => confirmReplacement},
   navigator: {
     clipboard: {writeText: async value => { copies.push(value); }},
     mediaDevices: {getUserMedia: constraints => {
       assert.equal(constraints.audio, true);
-      return new Promise(resolve => { grantMicrophone = resolve; });
+      return new Promise((resolve, reject) => { grantMicrophone = resolve; denyMicrophone = reject; });
     }},
   },
   URL: {
@@ -54,14 +83,14 @@ const context = createContext({
   OfflineAudioContext: class {
     async decodeAudioData(data) {
       if (new Uint8Array(data)[0] !== 42) throw Error('Undecodable fixture');
-      return {length: 1008000, duration: 63};
+      return data.byteLength > 1 ? {length: 33600, duration: 2.1} : {length: 1008000, duration: 63};
     }
   },
   MediaRecorder: class {
     static isTypeSupported(type) { return type === 'audio/mp4'; }
     constructor(stream, options) { this.stream = stream; this.mimeType = options.mimeType; recorder = this; }
-    start() { this.state = 'recording'; }
-    stop() { this.state = 'inactive'; }
+    start() { if (failStart) throw new DOMException('Device busy', 'NotReadableError'); this.state = 'recording'; }
+    stop() { this.state = 'inactive'; this.stops = (this.stops ?? 0) + 1; }
   },
   h, Fragment: 'fragment',
 });
@@ -96,8 +125,12 @@ assert.equal(batch.subtitles([]), null);
 assert.equal(batch.subtitles([{start: 3, end: 3, text: 'bad'}]), null);
 const corrected = batch.editTranscript({rows}, '你好，世界\n修订后的结尾');
 assert.equal(batch.subtitles(corrected), expectedSrt('你好，世界', '修订后的结尾'));
-const merged = batch.editTranscript({rows}, '合并后的正文');
-assert.equal(batch.subtitles(merged), '1\n00:00:01,125 --> 00:01:01,005\n合并后的正文');
+assert.equal(batch.editTranscript({rows}, '合并后的正文'), undefined, 'Do not invent alignment over the gap between unrelated cues');
+assert.equal(batch.editTranscript({rows}, '第一句\n\n最后一句'), undefined);
+assert.equal(batch.subtitles([{start:4,end:5,text:'late'},{start:1,end:3,text:'early'}]), null);
+assert.equal(batch.subtitles([{start:0,end:1,text:'one\n\ntwo'}]), null);
+assert.equal(batch.clock(2.1), '00:02');
+assert.equal(batch.clock(63), '01:03');
 const revised = expectedSrt('你好，世界', '字幕修订');
 assert.equal(batch.transcript(batch.editSubtitles(corrected, revised)), '你好，世界\n字幕修订');
 for (const invalid of ['你好，世界\n字幕修订', revised.replace('59,875', '58,875'), revised.replace('2\n00:', '3\n00:')]) {
@@ -156,7 +189,7 @@ const Desk = load('components/native/Desk.tsx', {
   '../../lib/site-events': {reportSiteEvent: (name, data) => events.push([name, data])},
   '../../lib/media-transcription': {...media, transcribe(file, options) {
     return new Promise((resolve, reject) => {
-      jobs.push({file, options, resolve});
+      jobs.push({file, options, resolve, reject});
       options.signal.addEventListener('abort', () => reject(Error('Stopped')), {once: true});
     });
   }},
@@ -164,14 +197,15 @@ const Desk = load('components/native/Desk.tsx', {
 function render() {
   cursor = 0;
   tree = Desk();
+  if (!all('audio').length && player) { player.ref.current = null; player = undefined; }
   for (const {type, p} of nodes()) {
     if (typeof p.ref === 'function') p.ref({focus() { focused = p.id; }});
     if (type === 'audio' && p.ref) {
       if (!player || player.key !== p.key) player = {
-        key: p.key, paused: true, currentTime: 0, duration: 63, plays: 0, pauses: 0,
-        async play() { this.paused = false; this.plays++; },
+        key: p.key, ref: p.ref, paused: true, currentTime: 0, duration: 63, plays: 0, pauses: 0, ended: false,
+        async play() { assert.ok(urls.has(this.src), 'Cannot play a revoked URL'); if (this.rejectPlay) throw Error('Decoder failed'); this.paused = false; this.ended = false; this.plays++; },
         pause() { this.paused = true; this.pauses++; },
-        removeAttribute(name) { delete this[name]; }, load() {},
+        removeAttribute(name) { delete this[name]; }, load() { this.loads = (this.loads ?? 0) + 1; },
       };
       p.ref.current = player;
     }
@@ -218,7 +252,7 @@ function keyTab(key, expected) {
 function checkLocked() {
   assert.ok(tabs().every(n => n.p['aria-disabled'] && n.p.tabIndex === -1));
   assert.ok(all('input').every(n => n.p.disabled), 'Input, source and seek controls must lock');
-  assert.equal(all('select').length, 2);
+  assert.equal(all('select').length, all('textarea').length ? 3 : 2);
   assert.ok(all('select').every(n => n.p.disabled), 'Model and language must lock');
   assert.ok(submit().p.disabled);
   assert.ok(all('textarea').every(n => n.p.readOnly));
@@ -227,20 +261,28 @@ function checkLocked() {
 function noResult() {
   assert.equal(all('textarea').length, 0);
   assert.ok(!nodes().some(n => n.p.className?.split(/\s+/).some(c => ['desk-output','draft','desk-export'].includes(c))));
-  assert.ok(!all('button').some(n => /^(Copy|Download TXT|Download SRT|TXT|SRT)$/.test(text(n))));
+  assert.ok(!all('button').some(n => /^(Copy|Copy text|Copy SRT|Download TXT|Download SRT|TXT|SRT)$/.test(text(n))));
+  assert.ok(!all('select').some(n => n.p.id === 'output-format'));
 }
 function checkEditor(format, value) {
   const output = group('desk-output'), field = editor(), controls = group('desk-export', output);
   assert.equal(field.p.value, value, `${format} editor must show the current export payload`);
   assert.equal(field.p['aria-label'], format === 'TXT' ? ui.transcriptEditor : ui.subtitleEditor);
   assert.equal(field, group('desk-editor', output));
-  assert.equal(output.children[0], field, 'One full-width editor, not a list of passage cards');
+  assert.equal(output.children[1], field, 'One full-width editor immediately below the result heading');
   assert.equal(output.children.at(-1), controls, 'Format and export actions belong below the editor');
-  assert.equal(output.children.length, 2, 'No separate segment cards or parallel subtitle preview');
-  assert.equal(text(output), `TXT SRT Copy Download ${format}`);
+  assert.equal(output.children.length, 3, 'No separate segment cards or parallel subtitle preview');
+  assert.equal(text(output.children[0]), 'Transcript Transcription complete');
+  assert.equal(text(controls), `Output format TXT — Plain text SRT — Timed subtitles ${format === 'TXT' ? 'Copy text' : 'Copy SRT'} Download ${format}`);
   assert.ok(!nodes().some(n => n.p.className?.split(/\s+/).some(c => ['draft','desk-columns'].includes(c))));
-  assert.equal(button(format).p['aria-pressed'], true);
-  assert.equal(button(format === 'TXT' ? 'SRT' : 'TXT').p['aria-pressed'], false);
+  assert.equal(outputFormat().p.value, format.toLowerCase());
+}
+function outputFormat() { return one(all('select').filter(n => n.p.id === 'output-format'), 'output format'); }
+function chooseFormat(value) {
+  const selector = outputFormat();
+  assert.ok(!selector.p.disabled);
+  assert.ok(!one(all('option',selector).filter(n => n.p.value === value), value).p.disabled);
+  selector.p.onChange({target:{value}});render();
 }
 function edit(value) {
   assert.ok(!editor().p.readOnly);
@@ -250,7 +292,8 @@ function edit(value) {
 async function checkPayload(format, expected) {
   checkEditor(format, expected);
   const beforeCopy = copies.length, beforeDownload = downloads.length;
-  await click('Copy');
+  await click(format === 'TXT' ? 'Copy text' : 'Copy SRT');
+  assert.equal(text(role('status')), 'Copied to clipboard');
   await click(`Download ${format}`);
   assert.equal(copies.length, beforeCopy + 1);
   assert.equal(downloads.length, beforeDownload + 1);
@@ -272,11 +315,13 @@ assert.ok(submit().p.disabled);
 assert.equal(all('select')[0].p.value, 'tiny');
 assert.equal(all('select')[1].p.value, 'en');
 // Compare only the tool's idle copy, not unrelated homepage article text.
-const idleCopy = `Audio file Microphone Model Fast Accurate Recording language English Mandarin Chinese Spanish French ${ui.modelHint} Transcribe`;
-assert.equal(text(tree), idleCopy, 'No legacy heading, upload, duration, example or language instructions');
+assert.equal(input('file').p.hidden, true);
+const uploadCopy = 'Click to upload an audio file MP3, WAV, M4A or FLAC';
+const idleCopy = `Audio file Microphone ${uploadCopy} Model Fast Accurate Recording language English Mandarin Chinese Spanish French Transcribe ${ui.modelHint}`;
+assert.equal(text(tree), idleCopy, 'No legacy heading, duration, example or language instructions');
 assert.equal(all('h2').length + all('h3').length, 0);
 keyTab('ArrowRight', 'microphone');
-assert.equal(text(tree), idleCopy.replace('Microphone Model', 'Microphone Record with microphone Model'), 'No legacy microphone prompt');
+assert.equal(text(tree), idleCopy.replace(uploadCopy, 'Record your audio Start recording'), 'The shared panel must show V4 microphone controls');
 keyTab('ArrowLeft', 'file');
 keyTab('End', 'microphone');
 keyTab('Home', 'file');
@@ -301,7 +346,9 @@ if (process.argv.includes('--export')) {
     assert.ok(tab.toLowerCase().includes(`tabindex="${i === 0 ? 0 : -1}"`));
   }
   const file = one(tags.filter(tag => /^<input\b/.test(tag) && tag.includes('type="file"')), 'exported file picker');
-  assert.ok(file.includes('aria-label="Choose audio file"') && !/\bhidden\b/.test(file));
+  assert.ok(file.includes('aria-label="Choose audio file"') && /\bhidden\b/.test(file));
+  assert.match(read('dist/index.html'), /<h1\b[^>]*>Audio to Text<\/h1>/);
+  assert.doesNotMatch(read('dist/index.html'), /timestamped segment|select a timestamp|edit the segment|V4 review prototype/i);
   assert.ok(form.indexOf(exportedPanel) < form.indexOf(file));
   assert.match(one(tags.filter(tag => /^<button\b/.test(tag) && tag.includes('type="submit"')), 'exported manual action'), /\bdisabled\b/);
   assert.doesNotMatch(form, /try an example|download txt|>copy<|data-record-microphone|<textarea\b|desk-output|desk-columns|class="draft"|<h[1-6]\b/i);
@@ -333,6 +380,11 @@ await pick(clip);
 noResult();
 assert.equal(jobs.length, 0, 'Choosing a file must not auto-transcribe');
 assert.equal(urls.get(player.src), clip, 'Playback must use the entire selected recording');
+assert.match(text(panel()), /clip\.wav.*Click to replace file/);
+assert.equal(text(group('desk-playtime')), '00:00 / 01:03');
+const firstPlayer = player, firstUrl = player.src;
+keyTab('Home', 'file');
+assert.equal(player, firstPlayer);assert.equal(player.src, firstUrl);
 assert.equal(one(all('audio'), 'audio element'), one(all('audio', panel()), 'shared player'));
 const audioEvent = name => { one(all('audio'), 'audio element').p[name]({currentTarget: player}); render(); };
 audioEvent('onLoadedMetadata');
@@ -351,7 +403,12 @@ assert.equal(player.pauses, pauses + 1);
 audioEvent('onPause');
 assert.equal(jobs.length, 0, 'Playback must not auto-transcribe');
 
+await click('Play');audioEvent('onPlay');
 const first = await start();
+assert.equal(player.paused, true, 'Transcription pauses the preview');
+assert.equal(player.currentTime, 60.25, 'Transcription must retain the preview position');
+assert.equal(text(submit()), 'Transcribing…');
+assert.match(text(panel()), /Transcribing audio…/);
 assert.equal(first.file, clip);
 assert.equal(first.options.model, 'tiny');
 assert.equal(first.options.language, 'en');
@@ -372,22 +429,45 @@ for (const name of ['task_start', 'task_complete']) assert.ok(events.some(([even
 checkEditor('TXT', '你好\n最后一句');
 edit('你好，世界\n修订后的结尾');
 await checkPayload('TXT', '你好，世界\n修订后的结尾');
-await click('SRT');
+await click('Play');audioEvent('onPlay');
+const positionBeforeFormat = player.currentTime;
+chooseFormat('srt');
+assert.equal(player.paused, false);assert.equal(player.currentTime, positionBeforeFormat);
+assert.equal(player.src, firstUrl, 'Format changes must not rebind the source');
 checkEditor('SRT', expectedSrt('你好，世界', '修订后的结尾'));
 edit('你好，世界\n字幕修订');
 assert.equal(editor().p['aria-invalid'], true, 'A subtitle editor cannot accept a transcript without timecodes');
-assert.ok(button('Copy').p.disabled && button('Download SRT').p.disabled && button('TXT').p.disabled);
+assert.ok(button('Copy SRT').p.disabled && button('Download SRT').p.disabled && outputFormat().p.disabled);
+assert.equal(text(role('alert')), ui.subtitleError);
 edit(revised);
 await checkPayload('SRT', revised);
-await click('TXT');
+edit(revised.replace('59,875', '58,875'));
+assert.ok(button('Copy SRT').p.disabled && button('Download SRT').p.disabled);
+await click(ui.restoreSubtitles);
+checkEditor('SRT', revised);
+chooseFormat('txt');
 await checkPayload('TXT', '你好，世界\n字幕修订');
-await click('SRT');
+edit('无法可靠对齐的合并正文');
+assert.equal(text(role('alert')), ui.alignmentError);
+assert.equal(editor().p.value, '无法可靠对齐的合并正文');
+assert.ok(all('option', outputFormat()).find(n => n.p.value === 'srt').p.disabled);
+outputFormat().p.onChange({target:{value:'srt'}});render();
+assert.equal(outputFormat().p.value, 'txt', 'Even a dispatched change must not expose stale subtitles');
+await click('Copy text');await click('Download TXT');
+assert.equal(copies.at(-1), '无法可靠对齐的合并正文');
+assert.equal(await downloads.at(-1).blob.text(), copies.at(-1));
+edit('你好，世界\n字幕修订');
+chooseFormat('srt');
+checkEditor('SRT', revised);
+assert.equal(jobs.length, 2, 'Editing or changing format must not schedule inference');
+await click('Pause');audioEvent('onPause');
 const originalUrl = player.src;
 function preserved() {
   assert.equal(player.src, originalUrl);
   assert.equal(urls.get(originalUrl), clip, 'Do not dispose the previous recording before replacement commits');
   checkEditor('SRT', revised);
-  assert.ok(submit().p.disabled, 'The completed entry must remain complete');
+  assert.equal(text(submit()), 'Transcribe', 'A completed entry must not become a partial checkpoint');
+  assert.equal(jobs.length, 2);
 }
 await pick();
 preserved();
@@ -398,8 +478,6 @@ confirmReplacement = false;
 await pick(audioFile('declined.wav'));
 preserved();
 confirmReplacement = true;
-keyTab('End', 'microphone');
-preserved();
 keyTab('Home', 'file');
 preserved();
 const replacement = audioFile('replacement.wav');
@@ -416,51 +494,112 @@ fresh.resolve();
 await flush();
 checkEditor('TXT', '新录音');
 
-// Drive the production microphone hook through permission, cancellation,
-// recording, finishing and re-recording. Device bytes are deterministic fixtures.
+// Drive the actual microphone hook, including the final dataavailable after
+// stop(). These doubles are offline regression checks, not browser evidence.
+const replacementUrl = player.src;
 keyTab('End', 'microphone');
+noResult();assert.equal(all('audio').length, 0);assert.ok(!urls.has(replacementUrl));
 await click(ui.microphoneStart);
-checkLocked();
+checkLocked();assert.match(text(panel()), /Waiting for microphone access…/);
+denyMicrophone(new DOMException('Denied', 'NotAllowedError'));await flush();
+assert.equal(text(role('alert')), 'Microphone access is blocked. Allow access in your browser, then try again.');
 let released = 0;
-const stream = {getTracks: () => [{stop() { released++; }}]};
-await click(ui.microphoneCancel);
-grantMicrophone(stream);
-await flush();
-assert.equal(released, 1, 'Late permission after cancellation must release its stream');
-checkEditor('TXT', '新录音');
-await click(ui.microphoneStart);
-grantMicrophone(stream);
-await flush();
-assert.equal(recorder.stream, stream);
-assert.equal(recorder.state, 'recording');
-checkLocked();
-assert.ok(!button(ui.microphoneStop).p.disabled);
-recorder.ondataavailable({data: new Blob([Uint8Array.of(42, 7, 8)], {type: 'audio/mp4'})});
-await click(ui.microphoneStop);
-assert.equal(recorder.state, 'inactive');
-assert.ok(button(ui.microphoneFinishing).p.disabled);
-checkLocked();
-await recorder.onstop();
-await flush();
-assert.equal(released, 2);
-noResult();
-assert.equal(jobs.length, 3, 'Stopping capture must not auto-transcribe');
-const captured = urls.get(player.src);
-assert.ok(captured instanceof File);
-assert.deepEqual([...new Uint8Array(await captured.arrayBuffer())], [42, 7, 8], 'Playback must use captured MediaRecorder bytes');
-await click(ui.microphoneAgain);
-grantMicrophone(stream);
-await flush();
-assert.equal(recorder.state, 'recording');
-await click(ui.microphoneStop);
-await recorder.onstop();
-await flush();
-assert.equal(text(role('status')), ui.microphoneEmpty);
-assert.equal(urls.get(player.src), captured, 'An empty re-recording must preserve the usable recording');
-const silent = await start();
-assert.equal(silent.file, captured);
+function makeStream() {
+  const track = {readyState:'live', stop() { assert.equal(this.readyState,'live'); this.readyState='ended'; released++; }};
+  return {track, getTracks: () => [track]};
+}
+async function beginCapture(label) {
+  await click(label);checkLocked();
+  const stream = makeStream();grantMicrophone(stream);await flush();
+  assert.equal(recorder.stream, stream);assert.equal(recorder.state, 'recording');
+  checkLocked();noResult();
+  assert.equal(all('audio').length, 0, 'No old player may remain mounted during recording');
+  assert.equal(all('input').filter(n => n.p.type === 'range').length, 0);
+  assert.ok(!button(ui.microphoneStop).p.disabled);
+  assert.equal(text(role('timer')), '00:00');
+  advanceCapture(2100);assert.equal(text(role('timer')), '00:02');
+  return {stream, device:recorder};
+}
+async function finishCapture(capture, tail, mime = 'audio/mp4') {
+  const device = capture.device;
+  const data = device.ondataavailable, stopped = device.onstop;
+  data({data:new Blob([Uint8Array.of(42, tail)],{type:mime})});
+  await click(ui.microphoneStop);
+  assert.equal(device.state, 'inactive');assert.equal(device.stops, 1);
+  assert.ok(button(ui.microphoneFinishing).p.disabled);checkLocked();
+  assert.equal(all('audio').length, 0, 'Do not publish an unfinished Blob');
+  data({data:new Blob([Uint8Array.of(tail+1)],{type:mime})});
+  await stopped();await flush();
+  assert.equal(capture.stream.track.readyState,'ended');assert.equal(intervals.size,0);
+  const file = urls.get(player.src);
+  assert.ok(file instanceof File);assert.equal(file.type,mime);
+  assert.deepEqual([...new Uint8Array(await file.arrayBuffer())],[42,tail,tail+1]);
+  player.duration = Infinity;audioEvent('onLoadedMetadata');
+  assert.equal(input('range').p.max,2.1,'Use actual decoded duration for unbounded container metadata');
+  assert.match(text(panel()), /Recording complete · 00:02/);
+  assert.equal(text(group('desk-playtime')), '00:00 / 00:02');
+  assert.equal(jobs.length,3,'Stopping capture must not auto-transcribe');
+  return {file,data,stopped};
+}
+const captureOne = await beginCapture(ui.tryAgain);
+const firstCapture = await finishCapture(captureOne,7);
+assert.equal(released,1);
+const oldPlayer = player, oldUrl = player.src, oldEvents = one(all('audio'),'old audio').p;
+await click('Play');audioEvent('onPlay');
+player.currentTime = 0.998689;audioEvent('onTimeUpdate');
+assert.equal(input('range').p.value,0.998689);
+await click('Pause');audioEvent('onPause');
+const captureTwo = await beginCapture(ui.microphoneAgain);
+assert.notEqual(captureTwo.device,captureOne.device);
+assert.ok(!urls.has(oldUrl));assert.equal(oldPlayer.src,undefined);assert.equal(oldPlayer.paused,true);
+firstCapture.data({data:new Blob([Uint8Array.of(99)])});await firstCapture.stopped();await flush();
+assert.equal(recorder.state,'recording');assert.equal(captureTwo.stream.track.readyState,'live');
+const secondCapture = await finishCapture(captureTwo,19,'audio/ogg;codecs=opus');
+assert.equal(released,2);assert.notEqual(player,oldPlayer);assert.notEqual(player.src,oldUrl);
+assert.notEqual(secondCapture.file,firstCapture.file);
+const secondUrl = player.src;
+oldPlayer.currentTime=48;oldEvents.onTimeUpdate({currentTarget:oldPlayer});oldEvents.onError({currentTarget:oldPlayer});oldEvents.onPause({currentTarget:oldPlayer});render();
+assert.equal(input('range').p.value,0);assert.equal(urls.get(secondUrl),secondCapture.file);
+await click('Play');audioEvent('onPlay');player.currentTime=1.15;audioEvent('onTimeUpdate');
+assert.equal(input('range').p.value,1.15);assert.equal(text(group('desk-playtime')),'00:01 / 00:02');
+await click('Pause');audioEvent('onPause');await click('Play');audioEvent('onPlay');
+assert.equal(player.currentTime,1.15);
+input('range').p.onChange({currentTarget:{valueAsNumber:1.75}});render();assert.equal(player.currentTime,1.75);
+player.currentTime=2.1;player.paused=true;player.ended=true;audioEvent('onEnded');
+await click('Play');audioEvent('onPlay');assert.equal(player.currentTime,0);
+await click('Pause');audioEvent('onPause');
+player.rejectPlay=true;await click('Play');assert.equal(text(role('alert')),ui.playbackFailed);
+player.rejectPlay=false;await click(ui.tryAgain);audioEvent('onPlay');await click('Pause');audioEvent('onPause');
+assert.equal(urls.get(secondUrl),secondCapture.file);
+// Permission and synchronous start failures must not delete the existing source.
+await click(ui.microphoneAgain);await click(ui.microphoneCancel);
+const lateStream=makeStream();grantMicrophone(lateStream);await flush();
+assert.equal(lateStream.track.readyState,'ended');assert.equal(released,3);
+assert.equal(player.src,secondUrl);
+await click(ui.microphoneAgain);denyMicrophone(new DOMException('Missing','NotFoundError'));await flush();
+assert.equal(text(role('alert')),ui.microphoneMissing);assert.equal(player.src,secondUrl);
+failStart=true;await click(ui.tryAgain);const failedStream=makeStream();grantMicrophone(failedStream);await flush();failStart=false;
+assert.equal(failedStream.track.readyState,'ended');assert.equal(player.src,secondUrl);
+assert.equal(text(role('alert')),ui.microphoneUnavailable);
+const empty = await beginCapture(ui.tryAgain);
+await click(ui.microphoneStop);await empty.device.onstop();await flush();
+assert.equal(text(role('alert')),ui.microphoneEmpty);
+assert.equal(urls.get(player.src),secondCapture.file,'An empty re-recording must preserve the usable recording');
+assert.ok(!urls.has(secondUrl),'Rollback must use a fresh playback lease');
+const silent = await start();assert.equal(silent.file,secondCapture.file);
 assert.ok(button(ui.microphoneAgain).p.disabled);
-silent.resolve();
-await flush();
-noResult();
-assert.equal(text(role('status')), ui.noSpeech);
+silent.resolve();await flush();noResult();assert.equal(text(role('status')),ui.noSpeech);
+const failedJob = await start();failedJob.reject(Error(ui.fastFailed));await flush();
+assert.match(text(role('status')), /Transcription failed\. Please try again\./);
+assert.equal(text(submit()),ui.tryAgain);assert.equal(all('select')[0].p.value,'tiny');
+const retried = await start();retried.options.onChunk(rows,1008000,1008000);retried.resolve();await flush();
+checkEditor('TXT','你好\n最后一句');
+const retainedUrl=player.src;
+await click(ui.microphoneAgain);denyMicrophone(new DOMException('Denied','NotAllowedError'));await flush();
+assert.equal(player.src,retainedUrl);checkEditor('TXT','你好\n最后一句');
+const finalCapture = await beginCapture(ui.tryAgain);
+assert.ok(!urls.has(retainedUrl));noResult();
+const staleStop=finalCapture.device.onstop;
+for (const slot of slots) slot?.current?.cleanup?.();
+assert.equal(finalCapture.stream.track.readyState,'ended');assert.equal(intervals.size,0);
+await staleStop();assert.equal(finalCapture.device.ondataavailable,null);

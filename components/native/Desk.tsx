@@ -15,6 +15,9 @@ const marks = {
  copy: 'M8 8h12v13H8zM5 16H3V3h12v2',
  download: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',
  play: 'M7 4l12 8-12 8z',
+ pause: 'M8 5v14m8-14v14',
+ file: 'M6 3h8l5 5v13H6zM14 3v6h5M9 14h7M9 17h5',
+ mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3M8 22h8',
 };
 function Mark({name}:{name:keyof typeof marks}) {
  return <svg className="desk-mark" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={marks[name]}/></svg>;
@@ -29,27 +32,55 @@ export default function Desk(){
  const [model,setModel]=useState<'tiny'|'small'>('tiny');
  const [language,setLanguage]=useState<SpeechLanguage>('en');
  const audio=useRef<HTMLAudioElement>(null),picker=useRef<HTMLInputElement>(null),active=useRef<AbortController|null>(null);
- const entries=items.current,current=entries[index],file=current?.file,rows=current?.edited??current?.rows??[],seconds=(current?.frame??0)/16000,complete=current?.complete,limits=plans[account?.plan??'free'];
+ const binding=useRef<{player:HTMLAudioElement;url:string}|null>(null),playRequest=useRef(0);
+ const [playbackError,setPlaybackError]=useState(false),[runError,setRunError]=useState(false);
+ const limits=plans[account?.plan??'free'];
+ const microphone=useMicrophone(recording=>select([recording],true),limits.recording_minutes*60);
+ const capturing=microphone.phase!=='idle',locked=switching||busy||capturing;
+ // A pending permission request is not a replacement. After start succeeds,
+ // unmount the old player and editor. Retain the previous batch only for
+ // settlement and rollback if the new recording is empty or cannot decode.
+ const replacing=microphone.phase==='recording'||microphone.phase==='finishing';
+ const entries=items.current,current=replacing?undefined:entries[index],file=current?.file,rows=current?.edited??current?.rows??[],seconds=(current?.frame??0)/16000,complete=current?.complete;
+ const previewKey=current?.previewKey,decodedDuration=current?.duration??0;
  useEffect(()=>{let mounted=true;void readAccount().then(a=>{if(mounted)setAccount(a)}).catch(()=>{});return()=>{mounted=false;selection.current++;active.current?.abort()}},[]);
  useEffect(()=>{
   const player=audio.current;
-  setDuration(0);setNow(0);setPlaying(false);
+  setDuration(decodedDuration);setNow(0);setPlaying(false);setPlaybackError(false);
   if(!file||!player)return;
-  const url=URL.createObjectURL(file);
-  player.src=url;
-  return()=>{player.pause();player.removeAttribute('src');player.load();URL.revokeObjectURL(url)};
- },[file]);
- function resetProgress(){setBytes(0);setModelSize(0);setStatus('')}
+  const url=URL.createObjectURL(file),owner={player,url};
+  binding.current=owner;player.src=url;player.load();
+  return()=>{
+   if(binding.current===owner){binding.current=null;playRequest.current++}
+   // This closure owns exactly one element/source pair, never its successor.
+   if(player.src===url){player.pause();player.removeAttribute('src');player.load()}
+   URL.revokeObjectURL(url);
+  };
+ },[file,previewKey,decodedDuration]);
+ function owns(player:HTMLAudioElement){
+  const owner=binding.current;
+  return !!owner&&owner.player===player&&audio.current===player&&player.src===owner.url;
+ }
+ function pausePreview(){
+  playRequest.current++;
+  const player=audio.current;
+  if(player&&owns(player)){player.pause();setPlaying(false);setNow(player.currentTime)}
+ }
+ function readDuration(player:HTMLAudioElement){
+  if(owns(player))setDuration(Number.isFinite(player.duration)&&player.duration>0?player.duration:decodedDuration);
+ }
+ function resetProgress(){setBytes(0);setModelSize(0);setStatus('');setRunError(false)}
  async function select(files:File[],recorded=false){
   if(!files.length||active.current||switching||(!recorded&&capturing))return false;
   if(files.length>limits.batch_limit){setStatus(`Choose at most ${limits.batch_limit} recordings at once.`);return false}
   const request=++selection.current,c=new AbortController();active.current=c;setSwitching(true);
-  audio.current?.pause();setStatus(ui.checkingRecording);
+  pausePreview();setStatus(ui.checkingRecording);
   let validated=false;
+  const durations:number[]=[];
   try{
    // Keep the current batch, its edits and its playback URL until the entire replacement is usable.
    for(const candidate of files){
-    await validateRecording(candidate,account?.file_limit_seconds??limits.recording_minutes*60,!!account&&account.plan!=='free',c.signal);
+    durations.push(await validateRecording(candidate,account?.file_limit_seconds??limits.recording_minutes*60,!!account&&account.plan!=='free',c.signal));
     c.signal.throwIfAborted();
    }
    if(request!==selection.current)return false;
@@ -59,31 +90,26 @@ export default function Desk(){
    await settle(batch.current,entries);
    if(request!==selection.current||c.signal.aborted)return false;
    batch.current=nextBatch;
-   items.current=files.map(file=>({file,rows:[],frame:0,complete:false,recorded}));
+   items.current=files.map((file,i)=>({file,rows:[],frame:0,complete:false,recorded,duration:durations[i],previewKey:`${nextBatch.id}-${i}`}));
    setIndex(0);setFormat('txt');resetProgress();draw();return true;
   }catch(error){
-   if(request===selection.current&&!c.signal.aborted)setStatus(validated?ui.closeBatchFailed:error instanceof RangeError?ui.recordingTooLong:ui.invalidRecording);
+   if(request===selection.current&&!c.signal.aborted)setStatus(validated?ui.closeBatchFailed:error instanceof RangeError?ui.recordingTooLong:recorded?'':ui.invalidRecording);
    return false;
   }finally{
    if(active.current===c)active.current=null;
    if(request===selection.current)setSwitching(false);
   }
  }
- const microphone=useMicrophone(async recording=>{
-  if(!await select([recording],true))throw Error(ui.invalidRecording);
-  if(picker.current)picker.current.value='';
- },setStatus,limits.recording_minutes*60);
- const capturing=microphone.phase!=='idle',locked=switching||busy||capturing;
  async function changeLanguage(next:SpeechLanguage,nextModel=model){
   if((next===language&&nextModel===model)||locked||active.current)return;
   const hasDraft=entries.some(v=>v.frame||v.complete||v.rows.length);
   if(hasDraft){
    if(!window.confirm(nextModel!==model?ui.changeModel:ui.changeLanguage))return;
-   const request=++selection.current;setSwitching(true);audio.current?.pause();
+   const request=++selection.current;setSwitching(true);pausePreview();
    try{await settle(batch.current,entries)}catch{setStatus(ui.closeBatchFailed);return}finally{if(request===selection.current)setSwitching(false)}
    if(request!==selection.current)return;
    batch.current={id:crypto.randomUUID(),guestCharged:batch.current.guestCharged};
-   for(const entry of entries){entry.rows=[];delete entry.edited;delete entry.invalidSrt;entry.frame=0;entry.complete=false}
+   for(const entry of entries){entry.rows=[];delete entry.edited;delete entry.invalidSrt;delete entry.unaligned;entry.frame=0;entry.complete=false}
   }
   setModel(nextModel);setLanguage(next);setFormat('txt');resetProgress();
  }
@@ -91,13 +117,21 @@ export default function Desk(){
   if(switching||busy||active.current)return;
   if(capturing){microphone.stop();return}
   if(entries.some(v=>v.rows.length||v.frame)&&!window.confirm(ui.microphoneReplace))return;
-  selection.current++;audio.current?.pause();void microphone.start();
+  selection.current++;pausePreview();resetProgress();void microphone.start();
  }
- function changeSource(next:Source){
+ async function changeSource(next:Source){
   if(locked||active.current)return;
-  // A tab chooses the next input method. It is not itself a replacement.
-  if(next!==source){selection.current++;setSource(next);setStatus('')}
-  tabs.current[next]?.focus();
+  if(next===source){tabs.current[next]?.focus();return}
+  const request=++selection.current;
+  pausePreview();
+  if(batch.current.grant&&!batch.current.settled){
+   setSwitching(true);
+   try{await settle(batch.current,entries)}catch{if(request===selection.current)setStatus(ui.closeBatchFailed);return}
+   finally{if(request===selection.current)setSwitching(false)}
+   if(request!==selection.current)return;
+  }
+  items.current=[];batch.current={id:''};setIndex(0);setFormat('txt');
+  microphone.clearError();resetProgress();setSource(next);tabs.current[next]?.focus();
  }
  function tabKey(e:KeyboardEvent<HTMLSpanElement>,option:Source){
   if(locked)return;
@@ -113,52 +147,81 @@ export default function Desk(){
  }
  function showEntry(i:number){
   if(locked||active.current||i===index)return;
-  selection.current++;audio.current?.pause();setIndex(i);setFormat(entries[i].invalidSrt===undefined?'txt':'srt');setStatus('');
+  selection.current++;pausePreview();setIndex(i);setFormat(entries[i].invalidSrt===undefined?'txt':'srt');resetProgress();
  }
  async function run(){
   if(locked||active.current||entries.some(v=>v.invalidSrt!==undefined))return;
-  if(!file||entries.every(v=>v.complete))return;
-  audio.current?.pause();selection.current++;setFormat('txt');
+  if(!file)return;
+  const restart=entries.every(v=>v.complete);
+  if(restart&&entries.some(v=>v.rows.length)&&!window.confirm(ui.microphoneReplace))return;
+  pausePreview();selection.current++;setFormat('txt');microphone.clearError();
   reportSiteEvent('task_start',{tool:'transcribe'});const c=new AbortController();active.current=c;setBusy(true);resetProgress();
   try{
    const a=await readAccount().catch(()=>{if(account?.authenticated)throw Error('Account details unavailable. Retry to continue.');return null});c.signal.throwIfAborted();setAccount(a);
+   if(restart){
+    await settle(batch.current,entries);c.signal.throwIfAborted();
+    batch.current={id:crypto.randomUUID(),guestCharged:batch.current.guestCharged};
+    for(const entry of entries){entry.rows=[];delete entry.edited;delete entry.invalidSrt;delete entry.unaligned;entry.frame=0;entry.complete=false}
+    draw();
+   }
    for(const [i,v] of entries.entries()){
     if(v.complete)continue;
     c.signal.throwIfAborted();setIndex(i);
     await transcribe(v.file,{model,language,signal:c.signal,maxSeconds:a?.file_limit_seconds??plans.free.recording_minutes*60,streaming:!!a&&a.plan!=='free',resumeFrame:v.frame,beforeRecognize:n=>authorize(batch.current,entries,i,n,a),onStage:setStatus,onBytes:(n,total)=>{setBytes(n);setModelSize(total)},onChunk:(next,end)=>{
+     if(c.signal.aborted||active.current!==c)return;
+     if(v.unaligned!==undefined&&next.length)v.unaligned+=(v.unaligned?'\n':'')+transcript(next);
      v.rows.push(...next);v.edited?.push(...next);v.frame=end;draw();
     }});
     c.signal.throwIfAborted();v.complete=true;draw();
    }
    if(entries.some(e=>e.rows.length))reportSiteEvent('task_complete',{tool:'transcribe'});
-   await settle(batch.current,entries);setStatus(entries.some(e=>e.rows.length)?'Transcript ready.':ui.noSpeech);
-  }catch(e){setStatus(c.signal.aborted?'Stopped. Completed passages are kept.':`Recognition stopped. ${e instanceof Error?e.message:'Please retry.'}`)}finally{if(active.current===c)active.current=null;setBusy(false)}
+   await settle(batch.current,entries);setStatus(entries.some(e=>e.rows.length)?'':ui.noSpeech);
+  }catch(e){
+   setRunError(!c.signal.aborted);
+   setStatus(c.signal.aborted?'Stopped. Completed passages are kept.':`${ui.transcriptionFailed}${e instanceof Error&&e.message?' '+e.message:''}`);
+  }finally{if(active.current===c)active.current=null;setBusy(false)}
  }
  async function play(){
-  const a=audio.current;if(!a||locked||active.current)return;
-  if(!a.paused){a.pause();return}
-  try{if(a.ended)a.currentTime=0;await a.play()}catch{if(a===audio.current&&a.paused&&!active.current)setStatus(ui.playbackFailed)}
+  const a=audio.current;if(!a||!owns(a)||locked||active.current)return;
+  if(!a.paused){pausePreview();return}
+  const request=++playRequest.current;
+  try{
+   if(playbackError||a.error){setPlaybackError(false);a.load()}
+   if(a.ended||(duration>0&&a.currentTime>=duration))a.currentTime=0;
+   await a.play();
+  }catch{
+   if(request===playRequest.current&&owns(a)&&a.paused&&!active.current){setPlaying(false);setPlaybackError(true)}
+  }
  }
- const hasText=rows.some(r=>r.text.trim());
- const timed=hasText?subtitles(rows):null;
+ const unaligned=current?.unaligned!==undefined;
+ const plain=current?.unaligned??transcript(rows);
+ const hasText=!!plain.trim();
+ const timed=!unaligned&&hasText?subtitles(rows):null;
  const invalid=current?.invalidSrt!==undefined;
- const text=format==='txt'?transcript(rows):current?.invalidSrt??timed??'';
+ const text=format==='txt'?plain:current?.invalidSrt??timed??'';
  const canExport=hasText&&!invalid&&(format==='txt'||timed!==null);
  function edit(value:string){
   if(locked||!current)return;
-  if(format==='txt')current.edited=editTranscript(current,value);
-  else{
+  selection.current++;
+  if(format==='txt'){
+   const next=editTranscript(current,value);
+   if(next){current.edited=next;delete current.unaligned}else current.unaligned=value;
+  }else{
    const next=editSubtitles(rows,value);
    if(next){current.edited=next;delete current.invalidSrt}else current.invalidSrt=value;
   }
   setStatus('');draw();
+ }
+ function changeFormat(next:Format){
+  if(locked||invalid||next===format||(next==='srt'&&timed===null))return;
+  selection.current++;setFormat(next);setStatus('');
  }
  async function copyText(){
   if(locked||!canExport)return;
   const request=selection.current;
   try{
    await navigator.clipboard.writeText(text);
-   if(request===selection.current)setStatus('Copied.');
+   if(request===selection.current)setStatus(ui.copied);
    reportSiteEvent('export',{tool:'transcribe',format:'clipboard'});
   }catch{if(request===selection.current)setStatus(ui.copyFailed)}
  }
@@ -182,40 +245,59 @@ export default function Desk(){
      <span ref={node=>{tabs.current[option]=node}} id={`source-${option}`} role="tab" aria-controls="recording-input" aria-selected={source===option} aria-disabled={locked} tabIndex={!locked&&source===option?0:-1} onKeyDown={e=>tabKey(e,option)} onClick={e=>{e.preventDefault();changeSource(option)}}>{option==='file'?ui.audioFile:ui.microphone}</span>
     </label>)}
    </div>
-   <div className="desk-input" id="recording-input" role="tabpanel" aria-labelledby={`source-${source}`}>
+   <div className="desk-input" id="recording-input" role="tabpanel" aria-labelledby={`source-${source}`} data-source={source} onClick={e=>{if(source==='file'&&!locked&&e.target===e.currentTarget)picker.current?.click()}}>
     {source==='file'?<div className="desk-upload">
-     <input ref={picker} hidden={!!file} aria-label={ui.chooseRecording} disabled={locked} multiple={limits.batch_limit>1} data-input="recording" data-tool-input="recording" id="recording-file" type="file" accept="audio/*,.m4a,.flac" onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void select(files)}}/>
-     {file&&<button disabled={locked} type="button" onClick={()=>picker.current?.click()}>{ui.replaceFile}</button>}
+     <input ref={picker} hidden aria-label={ui.chooseRecording} disabled={locked} multiple={limits.batch_limit>1} data-input="recording" data-tool-input="recording" id="recording-file" type="file" accept="audio/*,.m4a,.flac" onChange={e=>{const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';void select(files)}}/>
+     <button className="desk-upload-target" disabled={locked} type="button" onClick={()=>picker.current?.click()}>
+      <Mark name="file"/>
+      {file?<><strong>{file.name}</strong><span>{(file.size/1000000).toFixed(2)} MB · {clock(duration||decodedDuration)}</span><span>{busy?ui.transcribingAudio:ui.replaceFile}</span></>:<><strong>{ui.uploadFile}</strong><span>{ui.uploadFormats}</span></>}
+     </button>
     </div>:<div className="desk-mic">
-     <button type="button" data-record-microphone disabled={switching||busy||microphone.phase==='finishing'} onClick={toggleMicrophone}>{microphone.phase==='requesting'?ui.microphoneCancel:microphone.phase==='recording'?ui.microphoneStop:microphone.phase==='finishing'?ui.microphoneFinishing:current?.recorded?ui.microphoneAgain:ui.microphoneStart}</button>
+     {microphone.phase==='requesting'?<strong aria-live="polite">{ui.microphoneRequesting}</strong>:microphone.phase==='recording'?<><strong className="desk-live">{ui.microphoneRecording}</strong><span className="desk-clock" role="timer">{clock(microphone.elapsed)}</span></>:microphone.phase==='finishing'?null:<><Mark name="mic"/><strong>{current?.recorded?<>{ui.microphoneReady} · {clock(duration||decodedDuration)}</>:ui.microphoneTitle}</strong></>}
+     {microphone.error&&<p role="alert">{microphone.error}</p>}
+     <button type="button" className={microphone.phase==='recording'?'desk-stop':!current?.recorded?'primary':undefined} data-record-microphone disabled={switching||busy||microphone.phase==='finishing'} onClick={toggleMicrophone}>{microphone.phase==='requesting'?ui.microphoneCancel:microphone.phase==='recording'?ui.microphoneStop:microphone.phase==='finishing'?ui.microphoneFinishing:microphone.error?ui.tryAgain:current?.recorded?ui.microphoneAgain:ui.microphoneStart}</button>
     </div>}
     {entries.length>1&&<ol className="desk-queue">{entries.map((v,i)=><li key={i}><button type="button" disabled={locked} aria-pressed={index===i} onClick={()=>showEntry(i)}>{v.file.name} · {v.complete?'Ready':v.frame?'In progress':'Queued'}</button></li>)}</ol>}
-    {file&&<div className="desk-file-summary"><span>{file.name} · {(file.size/1000000).toFixed(2)} MB</span></div>}
-    {file&&<div className="desk-player">
-     <audio key={`${batch.current.id}-${index}`} ref={audio} preload="metadata" onLoadedMetadata={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)} onDurationChange={e=>setDuration(Number.isFinite(e.currentTarget.duration)?e.currentTarget.duration:0)} onTimeUpdate={e=>setNow(e.currentTarget.currentTime)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={e=>{setPlaying(false);setNow(e.currentTarget.currentTime)}} onError={e=>{if(e.currentTarget.hasAttribute('src')&&!locked)setStatus(ui.playbackFailed)}}/>
-     <button type="button" disabled={locked} onClick={()=>void play()}>{!playing&&<Mark name="play"/>}{playing?ui.pause:ui.play}</button>
-     <input aria-label={ui.playbackPosition} type="range" min={0} max={duration||1} step="any" value={Math.min(now,duration||1)} aria-valuetext={clock(now)} disabled={locked||!duration} onChange={e=>{const a=audio.current;if(a&&!locked&&duration>0){a.currentTime=e.currentTarget.valueAsNumber;setNow(a.currentTime)}}}/>
+    {file&&<div className="desk-player" key={previewKey} role="group" aria-label={ui.audioPreview}>
+     <audio key={previewKey} ref={audio} preload="metadata"
+      onLoadedMetadata={e=>readDuration(e.currentTarget)} onDurationChange={e=>readDuration(e.currentTarget)}
+      onTimeUpdate={e=>{const a=e.currentTarget;if(owns(a))setNow(a.currentTime)}}
+      onPlay={e=>{const a=e.currentTarget;if(!owns(a))return;if(locked||active.current){a.pause();return}setPlaying(!a.paused);setPlaybackError(false)}}
+      onPause={e=>{const a=e.currentTarget;if(owns(a)){setPlaying(false);setNow(a.currentTime)}}}
+      onEnded={e=>{const a=e.currentTarget;if(owns(a)){setPlaying(false);setNow(a.currentTime)}}}
+      onError={e=>{const a=e.currentTarget;if(owns(a)){setPlaying(false);setPlaybackError(true)}}}/>
+     <button type="button" disabled={locked} onClick={()=>void play()}><Mark name={playing?'pause':'play'}/>{playbackError?ui.tryAgain:playing?ui.pause:ui.play}</button>
+     <input aria-label={ui.playbackPosition} type="range" min={0} max={duration||1} step="any" value={Math.min(now,duration||1)} aria-valuetext={`${clock(now)} / ${clock(duration)}`} disabled={locked||!duration} onChange={e=>{const a=audio.current;if(a&&owns(a)&&!locked&&duration>0){const target=e.currentTarget.valueAsNumber;if(target>=duration)pausePreview();try{a.currentTime=target;setNow(a.currentTime)}catch{setPlaybackError(true)}}}}/>
+     <span className="desk-playtime">{clock(now)} / {clock(duration)}</span>
+     {playbackError&&<p role="alert">{ui.playbackFailed}</p>}
     </div>}
    </div>
    <div className="desk-settings">
     <div className="desk-language"><label htmlFor="speech-model">Model</label><select id="speech-model" value={model} disabled={locked} aria-describedby="speech-model-help" onChange={e=>void changeLanguage(language,e.target.value as typeof model)}><option value="tiny">Fast</option><option value="small">Accurate</option></select></div>
     <div className="desk-language"><label htmlFor="recording-language">{ui.recordingLanguage}</label><select id="recording-language" value={language} disabled={locked} onChange={e=>void changeLanguage(e.target.value as SpeechLanguage)}>{Object.entries(speechLanguages).map(([code,key])=><option key={code} value={code}>{ui[key]}</option>)}</select></div>
+    <div className="desk-controls"><button type="submit" className="primary" data-tool-primary="true" data-jtbd-action="transcribe" disabled={locked||!file||entries.some(v=>v.invalidSrt!==undefined)}><Mark name="sound"/>{busy?ui.transcribing:runError?ui.tryAgain:current?.frame&&!complete?'Continue':'Transcribe'}</button>{busy&&<button type="button" onClick={()=>active.current?.abort()}>Stop</button>}</div>
    </div>
    <small id="speech-model-help">{ui.modelHint}</small>
-   <div className="desk-controls"><button type="submit" className="primary" data-tool-primary="true" data-jtbd-action="transcribe" disabled={locked||!file||entries.every(v=>v.complete)||entries.some(v=>v.invalidSrt!==undefined)}><Mark name="sound"/>{current?.frame&&!complete?'Continue':'Transcribe'}</button>{busy&&<button type="button" onClick={()=>active.current?.abort()}>Stop</button>}</div>
    <p role="status">{status}</p>
    {busy&&status.includes(ui.loadingSpeech)&&<div className="model-meter"><strong>{modelSize>0&&bytes===modelSize?'Preparing model':'Downloading speech model'}</strong><div>{bytes<1000000?`${(bytes/1000).toFixed(0)} KB`:`${(bytes/1000000).toFixed(1)} MB`} received{modelSize>0&&` of ${(modelSize/1000000).toFixed(1)} MB (${Math.floor(bytes*100/modelSize)}%)`}</div><progress aria-label="Model download" max={modelSize||1} value={modelSize?bytes:undefined}/></div>}
    {busy&&status.includes('Recognizing')&&<progress aria-label="Recognized time" value={seconds} max={Math.max(duration,seconds,1)}/>}
   </div>
   {!!current?.rows.length&&<div className="desk-output">
-   <textarea className="desk-editor" aria-label={format==='srt'?ui.subtitleEditor:ui.transcriptEditor} readOnly={locked} aria-invalid={invalid} aria-describedby={invalid?'subtitle-error':undefined} value={text} onFocus={e=>{e.currentTarget.dataset.initialText=text}} onBlur={e=>{if(e.currentTarget.dataset.initialText!==e.currentTarget.value)reportSiteEvent('edit',{tool:'transcribe'});delete e.currentTarget.dataset.initialText}} onChange={e=>edit(e.currentTarget.value)}/>
-   {invalid&&<div className="desk-subtitle-error"><p id="subtitle-error" role="alert">{ui.subtitleError}</p><button type="button" disabled={locked} onClick={()=>{delete current.invalidSrt;draw()}}>{ui.restoreSubtitles}</button></div>}
+   <div className="desk-result-heading"><h2>{ui.transcriptTitle}</h2>{complete&&<span>{ui.transcriptionComplete}</span>}</div>
+   <textarea className="desk-editor" data-format={format} aria-label={format==='srt'?ui.subtitleEditor:ui.transcriptEditor} readOnly={locked} aria-invalid={invalid} aria-describedby={invalid||unaligned||timed===null?'subtitle-error':undefined} value={text} onFocus={e=>{e.currentTarget.dataset.initialText=text}} onBlur={e=>{if(e.currentTarget.dataset.initialText!==e.currentTarget.value)reportSiteEvent('edit',{tool:'transcribe'});delete e.currentTarget.dataset.initialText}} onChange={e=>edit(e.currentTarget.value)}/>
+   {(invalid||unaligned||timed===null)&&<div className="desk-subtitle-error">
+    <p id="subtitle-error" role="alert">{invalid?ui.subtitleError:unaligned?ui.alignmentError:ui.timingError}</p>
+    {(invalid||unaligned)&&<button type="button" disabled={locked} onClick={()=>{selection.current++;delete current.invalidSrt;delete current.unaligned;setStatus('');draw()}}>{invalid?ui.restoreSubtitles:ui.restoreAlignment}</button>}
+   </div>}
    <div className="desk-controls desk-export">
-    <div role="group" aria-label={ui.outputFormat} className="desk-formats">
-     <button type="button" aria-pressed={format==='txt'} disabled={locked||invalid} onClick={()=>{setFormat('txt');setStatus('')}}>TXT</button>
-     <button type="button" aria-pressed={format==='srt'} disabled={locked||timed===null} onClick={()=>{setFormat('srt');setStatus('')}}>SRT</button>
+    <div className="desk-formats">
+     <label htmlFor="output-format">{ui.outputFormat}</label>
+     <select id="output-format" disabled={locked||invalid} value={format} onChange={e=>changeFormat(e.target.value as Format)}>
+      <option value="txt">{ui.plainText}</option><option value="srt" disabled={timed===null}>{ui.timedSubtitles}</option>
+     </select>
     </div>
-    {hasText&&<><button type="button" disabled={locked||!canExport} onClick={()=>void copyText()}><Mark name="copy"/>Copy</button><button type="button" disabled={locked||!canExport} onClick={download}><Mark name="download"/>{format==='txt'?'Download TXT':'Download SRT'}</button></>}
+    <button type="button" disabled={locked||!canExport} onClick={()=>void copyText()}><Mark name="copy"/>{format==='txt'?ui.copyText:ui.copySrt}</button>
+    <button type="button" className="primary" disabled={locked||!canExport} onClick={download}><Mark name="download"/>{format==='txt'?'Download TXT':'Download SRT'}</button>
     {limits.grouped_export&&hasText&&entries.every(v=>v.complete)&&<button type="button" disabled={locked||entries.some(v=>v.invalidSrt!==undefined)} onClick={()=>void exportBatch()}>Download edited files together</button>}
    </div>
   </div>}

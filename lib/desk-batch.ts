@@ -1,6 +1,6 @@
 import {plans,deviceUsage,chargeDevice,post,type AccountState} from './allowances';
 import type {Segment} from './media-transcription';
-export type Entry={file:File;rows:Segment[];frame:number;complete:boolean;recorded?:boolean;edited?:Segment[];invalidSrt?:string};
+export type Entry={file:File;rows:Segment[];frame:number;complete:boolean;recorded?:boolean;duration?:number;previewKey?:string;edited?:Segment[];invalidSrt?:string;unaligned?:string};
 
 // Validate through the same local decoder used by recognition, without loading
 // a model, reserving usage or committing the replacement to the desk.
@@ -14,7 +14,7 @@ export async function validateRecording(file:File,limit:number,streaming:boolean
   try{
    signal.throwIfAborted();
    if(source.seconds>limit)throw new RangeError('Recording too long');
-   for await(const pcm of source.windows(0,signal)){if(pcm.length)return}
+   for await(const pcm of source.windows(0,signal)){if(pcm.length)return source.seconds}
    throw Error('Empty recording');
   }finally{source.dispose()}
  }
@@ -23,6 +23,7 @@ export async function validateRecording(file:File,limit:number,streaming:boolean
  signal.throwIfAborted();
  if(!decoded.length||!Number.isFinite(decoded.duration)||decoded.duration<=0)throw Error('Empty recording');
  if(decoded.duration>limit)throw new RangeError('Recording too long');
+ return decoded.duration;
 }
 export type Batch={id:string;seconds?:number[];grant?:{authorization:string;file_limit_seconds:number};guestCharged?:boolean;settled?:boolean};
 export async function authorize(batch:Batch,entries:Entry[],index:number,seconds:number,account:AccountState|null){
@@ -37,24 +38,24 @@ export async function authorize(batch:Batch,entries:Entry[],index:number,seconds
  const g=await post<{authorization:string;scope:string;job_id:string;file_limit_seconds:number}>('/api/usage/reserve',{job_id:batch.id,file_seconds:batch.seconds});if(g.scope!=='transcribe'||g.job_id!==batch.id||!g.authorization||n>g.file_limit_seconds)throw Error('Recording is not authorized.');batch.grant=g;
 }
 export async function settle(batch:Batch,items:Entry[]){if(!batch.grant||batch.settled)return;const processed=items.reduce((sum,v,i)=>sum+(v.complete?batch.seconds![i]:Math.min(batch.seconds![i],Math.ceil(v.frame/16000))),0);await post('/api/usage/settle',{job_id:batch.id,authorization:batch.grant.authorization,processed_seconds:processed});batch.settled=true}
-export const clock=(n:number)=>`${Math.floor(n/60)}:${String(Math.floor(n%60)).padStart(2,'0')}`;
+export const clock=(n:number)=>`${String(Math.floor(n/60)).padStart(2,'0')}:${String(Math.floor(n%60)).padStart(2,'0')}`;
 export const transcript=(rows:Segment[])=>rows.map(r=>r.text).join('\n');
 
-// Original recognition rows remain intact. Ordinary text corrections preserve
-// each cue. A changed line boundary uses the actual outer boundaries of the
-// affected cues, never a guessed division of the recording.
-export function editTranscript(entry:Entry,value:string):Segment[]{
+// The last aligned rows are immutable timing anchors. Keep ambiguous TXT
+// drafts separately rather than merging unrelated cues or estimating times.
+export function editTranscript(entry:Entry,value:string):Segment[]|undefined{
  const rows=entry.edited??entry.rows,lines=value.split('\n');
- const aligned=lines.length===entry.rows.length?entry.rows:rows;
- if(lines.length===aligned.length)return aligned.map((r,i)=>({...r,text:lines[i]}));
- let head=0,tail=0;
- while(head<rows.length&&head<lines.length&&rows[head].text===lines[head])head++;
- while(tail<rows.length-head&&tail<lines.length-head&&rows[rows.length-1-tail].text===lines[lines.length-1-tail])tail++;
- // Insertions belong to a neighboring real cue, not a synthetic new interval.
- if(head+tail===rows.length){if(head)head--;else if(tail)tail--}
- const changed=lines.slice(head,lines.length-tail);
- const middle=changed.length&&rows.length?[{start:rows[head].start,end:rows[rows.length-1-tail].end,text:changed.join('\n')}]:[];
- return [...rows.slice(0,head),...middle,...rows.slice(rows.length-tail)];
+ if(!rows.length||lines.some(line=>!line.trim()||line.includes('-->')))return;
+ if(rows.length===1)return [{...rows[0],text:value}];
+ const counts=rows.map(row=>row.text.split('\n').length);
+ if(lines.length===rows.length)return rows.map((row,i)=>({...row,text:lines[i]}));
+ // Preserve explicit multiline cue bodies previously entered in the SRT editor.
+ if(lines.length!==counts.reduce((sum,n)=>sum+n,0))return;
+ let offset=0;
+ return rows.map((row,i)=>{
+  const text=lines.slice(offset,offset+counts[i]).join('\n');offset+=counts[i];
+  return {...row,text};
+ });
 }
 function timecode(seconds:number){
  const ms=Math.round(seconds*1000);
@@ -62,11 +63,12 @@ function timecode(seconds:number){
  return `${pad(Math.floor(ms/3600000))}:${pad(Math.floor(ms/60000)%60)}:${pad(Math.floor(ms/1000)%60)},${pad(ms%1000,3)}`;
 }
 export function subtitles(rows:Segment[]):string|null{
- const blocks:string[]=[];
+ const blocks:string[]=[];let previousStart=-1;
  for(const row of rows){
-  const body=row.text.split('\n').filter(line=>line.trim()).join('\n');
-  if(!body)continue;
-  if(!Number.isFinite(row.start)||!Number.isFinite(row.end)||row.start<0||Math.round(row.end*1000)<=Math.round(row.start*1000))return null;
+  const body=row.text;
+  if(body.includes('-->')||body.split('\n').some(line=>!line.trim()))return null;
+  if(!Number.isFinite(row.start)||!Number.isFinite(row.end)||row.start<0||row.start<previousStart||Math.round(row.end*1000)<=Math.round(row.start*1000))return null;
+  previousStart=row.start;
   blocks.push(`${blocks.length+1}\n${timecode(row.start)} --> ${timecode(row.end)}\n${body}`);
  }
  return blocks.length?blocks.join('\n\n'):null;
@@ -83,4 +85,4 @@ export function editSubtitles(rows:Segment[],value:string):Segment[]|undefined{
  return i===blocks.length&&subtitles(next)===value?next:undefined;
 }
 export function save(blob:Blob,name:string){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-export async function bundle(batch:Batch,items:Entry[]){await settle(batch,items);const {authorized}=await post<{authorized:boolean}>('/api/usage/bundle',{jobs:[batch.id]});if(!authorized)throw Error('Studio access is required.');const {zipSync,strToU8}=await import('fflate');const files:Record<string,Uint8Array>={};items.forEach((v,i)=>{files[`${i+1}-${v.file.name.replace(/\.[^.]*$/,'').replace(/[^\p{L}\p{N} _-]/gu,'_')}.txt`]=strToU8(transcript(v.edited??v.rows))});save(new Blob([new Uint8Array(zipSync(files))],{type:'application/zip'}),'edited-transcripts.zip')}
+export async function bundle(batch:Batch,items:Entry[]){await settle(batch,items);const {authorized}=await post<{authorized:boolean}>('/api/usage/bundle',{jobs:[batch.id]});if(!authorized)throw Error('Studio access is required.');const {zipSync,strToU8}=await import('fflate');const files:Record<string,Uint8Array>={};items.forEach((v,i)=>{files[`${i+1}-${v.file.name.replace(/\.[^.]*$/,'').replace(/[^\p{L}\p{N} _-]/gu,'_')}.txt`]=strToU8(v.unaligned??transcript(v.edited??v.rows))});save(new Blob([new Uint8Array(zipSync(files))],{type:'application/zip'}),'edited-transcripts.zip')}
