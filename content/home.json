@@ -18,15 +18,19 @@
       "items": [
         {
           "title": "Use an existing audio file",
-          "body": "Select Audio file, then choose an MP3, WAV, M4A or FLAC file from your device. Set Recording language to the language spoken in the audio, then select Transcribe."
+          "body": "Select Audio file, then choose an MP3, WAV, M4A or FLAC file from your device."
         },
         {
           "title": "Record with your microphone",
-          "body": "Select Microphone, then Record with microphone. Allow microphone access when your browser asks. Speak once recording starts. When you’re done, select Stop recording. The recording will load in the desk. Choose the spoken language, then select Transcribe."
+          "body": "Select Microphone, then Record with microphone. Allow microphone access when your browser asks. Speak once recording starts. When you’re done, select Stop recording. The recording will load in the desk."
         },
         {
           "title": "Check how clearly you can hear the words",
           "body": "Move away from background noise like a fan or an open window. If your voice is quiet, move closer to the microphone. Before making the full recording, record a few seconds at your normal speaking volume, stop, and select Play. If the words are hard to hear, adjust your position and try another short test."
+        },
+        {
+          "title": "Which language should I choose for my recording?",
+          "body": "Choose the language actually spoken in your recording. When you transcribe audio to text, the transcript stays in the original language; the tool does not translate it. To transcribe English audio to text, for instance, select English under Recording language. Use the “Transcribe my audio” link at the bottom of this page to return to the audio to text tool. Choose a file or record with your microphone, select Transcribe with the spoken language selected, then listen back and correct any errors."
         }
       ]
     },
