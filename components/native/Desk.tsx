@@ -52,6 +52,14 @@ async function prepareRecording(file:File,streaming:boolean,maxSeconds:number,re
  return {file,recorded,duration,url:URL.createObjectURL(file),rows:[],frame:0,complete:false};
 }
 
+// Display precision only. Never round the duration or position used by the slider.
+function mediaTime(seconds:number,total=seconds){
+ if(!Number.isFinite(seconds)||seconds<0)return clock(0);
+ if(total<=0||total>=1)return clock(seconds);
+ if(seconds>0&&seconds<0.001)return `<${clock(0)}.001`;
+ return `${clock(0)}.${String(Math.floor(seconds*1000)).padStart(3,'0')}`;
+}
+
 function Player({entry,locked,onError}:{entry:Recording;locked:boolean;onError:(message:string)=>void}){
  const audio=useRef<HTMLAudioElement>(null);
  const [now,setNow]=useState(0),[playing,setPlaying]=useState(false);
@@ -60,6 +68,21 @@ function Player({entry,locked,onError}:{entry:Recording;locked:boolean;onError:(
   return()=>element?.pause();
  },[]);
  useEffect(()=>{if(locked)audio.current?.pause()},[locked]);
+ // A subsecond clip may finish between native timeupdate events. Read the
+ // media clock while it plays, without synthesizing time or seeking.
+ useEffect(()=>{
+  const element=audio.current;
+  if(!playing||locked||entry.duration>=1||!element)return;
+  let frame:number;
+  const refresh=()=>{
+   setNow(element.currentTime);
+   if(!element.paused&&!element.ended)frame=requestAnimationFrame(refresh);
+  };
+  frame=requestAnimationFrame(refresh);
+  return()=>cancelAnimationFrame(frame);
+ },[playing,locked,entry.duration]);
+ const position=Math.min(now,entry.duration);
+ const elapsed=mediaTime(position,entry.duration),total=mediaTime(entry.duration);
  async function toggle(){
   const element=audio.current;
   if(!element||locked)return;
@@ -70,13 +93,13 @@ function Player({entry,locked,onError}:{entry:Recording;locked:boolean;onError:(
   }
  }
  return <div className="desk-player">
-  <audio ref={audio} src={entry.url} preload="metadata" onTimeUpdate={e=>setNow(e.currentTarget.currentTime)} onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onEnded={()=>setPlaying(false)}/>
+  <audio ref={audio} src={entry.url} preload="metadata" onTimeUpdate={e=>setNow(e.currentTarget.currentTime)} onPlay={()=>setPlaying(true)} onPause={e=>{setNow(e.currentTarget.currentTime);setPlaying(false)}} onEnded={e=>{setNow(e.currentTarget.currentTime);setPlaying(false)}}/>
   <button type="button" disabled={locked} onClick={()=>void toggle()}><Mark name={playing?'pause':'play'}/>{playing?'Pause':'Play'}</button>
-  <input type="range" aria-label="Recording position" aria-valuetext={`${clock(now)} of ${clock(entry.duration)}`} min={0} max={entry.duration} step="any" value={Math.min(now,entry.duration)} disabled={locked} onChange={e=>{
+  <input type="range" aria-label="Recording position" aria-valuetext={`${elapsed} of ${total}`} min={0} max={entry.duration} step="any" value={position} disabled={locked} onChange={e=>{
    const element=audio.current;
    if(element&&!locked){element.currentTime=Number(e.currentTarget.value);setNow(element.currentTime)}
   }}/>
-  <span>{clock(now)} / {clock(entry.duration)}</span>
+  <span>{elapsed} / {total}</span>
  </div>;
 }
 
@@ -231,16 +254,19 @@ export default function Desk(){
   catch(e){setStatus(`Grouped download unavailable: ${e instanceof Error?e.message:'Please retry.'}`)}
   finally{if(request===selection.current)unlockSelection()}
  }
- return <form id="transcribe" data-capability="transcribe" data-operation="transcribe" data-tool-id="transcribe" className="desk" data-tool="transcribe" data-decoded={duration>0} onSubmit={e=>{e.preventDefault();void run()}}>
-  <h2>Transcription desk</h2>
+ const summary=current&&<span className="desk-file-summary">{current.file.name} · {(current.file.size/1000000).toFixed(2)} MB · {mediaTime(duration)}</span>;
+ return <form id="transcribe" aria-label="Transcription desk" data-capability="transcribe" data-operation="transcribe" data-tool-id="transcribe" className="desk" data-tool="transcribe" data-decoded={duration>0} onSubmit={e=>{e.preventDefault();void run()}}>
   <div className="desk-source">
    <div className="source-choice" role="tablist" aria-label="Audio source">
     {(['file','microphone'] as const).map(option=><button key={option} type="button" role="tab" id={`source-${option}`} aria-controls="source-panel" aria-selected={source===option} tabIndex={source===option?0:-1} disabled={locked} onClick={()=>changeSource(option)} onKeyDown={event=>navigateTabs(event,option)}>{option==='file'?'Audio file':'Microphone'}</button>)}
    </div>
-   <div id="source-panel" role="tabpanel" aria-labelledby={`source-${source}`} className="desk-panel">
+   <div id="source-panel" role="tabpanel" aria-labelledby={`source-${source}`} className="desk-panel" data-source={source}>
+    {/* Only the native picker and its label select files. The player and
+        queue are siblings, so even a drag ending off the player cannot
+        activate a shared panel click handler. */}
     {source==='file'?<label className="desk-picker" htmlFor="recording-file">
      <span>{file?'Choose another recording':limits.batch_limit>1?'Choose recordings':'Choose a recording'}</span>
-     <small>MP3, WAV, M4A or FLAC · Processed on this device</small>
+     {file?summary:<small>MP3, WAV, M4A or FLAC · Processed on this device</small>}
      <input disabled={locked} multiple={limits.batch_limit>1} data-input="recording" data-tool-input="recording" id="recording-file" type="file" accept="audio/*,.m4a,.flac" onChange={e=>{
       const files=Array.from(e.currentTarget.files??[]);e.currentTarget.value='';if(!locked)void select(files);
      }}/>
@@ -249,7 +275,7 @@ export default function Desk(){
      {microphone.phase==='recording'&&<button type="button" onClick={microphone.cancel}>Discard recording</button>}
     </div>}
     {entries.length>1&&<ol className="desk-queue">{entries.map((v,i)=><li key={v.url}><button type="button" disabled={locked} aria-pressed={index===i} onClick={()=>{selection.current++;setIndex(i);setStatus('')}}>{v.file.name} · {v.complete?'Ready':v.frame?'In progress':'Queued'}</button></li>)}</ol>}
-    {current&&<div className="desk-file-summary"><span>{current.file.name} · {(current.file.size/1000000).toFixed(2)} MB · {clock(duration)}</span></div>}
+    {source==='microphone'&&summary}
     {current&&<Player key={current.url} entry={current} locked={locked} onError={setStatus}/>}
    </div>
   </div>
