@@ -1,7 +1,30 @@
 import {plans,deviceUsage,chargeDevice,post,type AccountState} from './allowances';
 import type {Segment} from './media-transcription';
-export type TranscriptFormat='txt'|'srt';
-export type Entry={file:File;rows:Segment[];draft?:string;frame:number;complete:boolean};
+export type Entry={file:File;rows:Segment[];frame:number;complete:boolean;recorded?:boolean;duration?:number;previewKey?:string;edited?:Segment[];invalidSrt?:string;unaligned?:string};
+
+// Validate through the same local decoder used by recognition, without loading
+// a model, reserving usage or committing the replacement to the desk.
+export async function validateRecording(file:File,limit:number,streaming:boolean,signal:AbortSignal){
+ signal.throwIfAborted();
+ if(!file.size||(!file.type.startsWith('audio/')&&!/\.(mp3|wav|m4a|flac|ogg|oga|opus|webm|aac|mp4|aif|aiff)$/i.test(file.name)))throw Error('Invalid recording');
+ if(streaming){
+  const {openRecording}=await import('./recording-source');
+  signal.throwIfAborted();
+  const source=await openRecording(file);
+  try{
+   signal.throwIfAborted();
+   if(source.seconds>limit)throw new RangeError('Recording too long');
+   for await(const pcm of source.windows(0,signal)){if(pcm.length)return source.seconds}
+   throw Error('Empty recording');
+  }finally{source.dispose()}
+ }
+ const data=await file.arrayBuffer();signal.throwIfAborted();
+ const decoded=await new OfflineAudioContext(1,1,16000).decodeAudioData(data);
+ signal.throwIfAborted();
+ if(!decoded.length||!Number.isFinite(decoded.duration)||decoded.duration<=0)throw Error('Empty recording');
+ if(decoded.duration>limit)throw new RangeError('Recording too long');
+ return decoded.duration;
+}
 export type Batch={id:string;seconds?:number[];grant?:{authorization:string;file_limit_seconds:number};guestCharged?:boolean;settled?:boolean};
 export async function authorize(batch:Batch,entries:Entry[],index:number,seconds:number,account:AccountState|null){
  const n=Math.ceil(seconds),limits=plans[account?.plan??'free'];
@@ -15,150 +38,79 @@ export async function authorize(batch:Batch,entries:Entry[],index:number,seconds
  const g=await post<{authorization:string;scope:string;job_id:string;file_limit_seconds:number}>('/api/usage/reserve',{job_id:batch.id,file_seconds:batch.seconds});if(g.scope!=='transcribe'||g.job_id!==batch.id||!g.authorization||n>g.file_limit_seconds)throw Error('Recording is not authorized.');batch.grant=g;
 }
 export async function settle(batch:Batch,items:Entry[]){if(!batch.grant||batch.settled)return;const processed=items.reduce((sum,v,i)=>sum+(v.complete?batch.seconds![i]:Math.min(batch.seconds![i],Math.ceil(v.frame/16000))),0);await post('/api/usage/settle',{job_id:batch.id,authorization:batch.grant.authorization,processed_seconds:processed});batch.settled=true}
-export const clock=(n:number)=>`${Math.floor(n/60)}:${String(Math.floor(n%60)).padStart(2,'0')}`;
-const normalize=(text:string)=>text.replace(/\r\n?/g,'\n');
-const hasText=(row:Segment)=>!!row.text.trim();
+export const clock=(n:number)=>`${String(Math.floor(n/60)).padStart(2,'0')}:${String(Math.floor(n%60)).padStart(2,'0')}`;
+// Cue boundaries are timing metadata, not paragraph breaks. Explicit line
+// breaks inside an edited cue remain part of both export formats.
+export const transcript=(rows:Segment[])=>rows.map(r=>r.text).join(' ');
 
-export function plain(rows:readonly Segment[]){
- return rows.filter(hasText).map(row=>normalize(row.text)).join('\n');
+function sharedEdges(before:string,after:string){
+ const limit=Math.min(before.length,after.length);
+ let prefix=0,suffix=0;
+ while(prefix<limit&&before[prefix]===after[prefix])prefix++;
+ while(suffix<limit&&before[before.length-1-suffix]===after[after.length-1-suffix])suffix++;
+ return {prefix,suffix};
 }
 
-// Recognition already supplies absolute seconds, including the window offset.
-// Keep those rows separate from the editable text, even for an empty draft.
-export function appendRows(entry:Pick<Entry,'rows'|'draft'>,next:readonly Segment[]){
- if(!next.length)return;
- const key=(row:Segment)=>`${row.start}:${row.end}:${normalize(row.text)}`;
- const seen=new Set<string>();
- const last=entry.rows[entry.rows.length-1];
- // A replayed checkpoint may include previously delivered intervals. Identical
- // words at a different time are still a distinct recognition result.
- if(last&&next.some(row=>row.start<=last.start)){
-  for(const row of entry.rows)seen.add(key(row));
+// A continuous TXT edit is safe only when every possible location of the
+// changed span belongs to one existing cue. In repeated text, the longest
+// prefix and suffix can overlap; include that ambiguity rather than guessing
+// which side of a cue boundary the user meant. Never redistribute words by
+// line count, merge intervals, or interpolate new timestamps.
+export function editTranscript(entry:Entry,value:string):Segment[]|undefined{
+ const rows=entry.edited??entry.rows;
+ if(!rows.length||rows.length!==entry.rows.length||value.includes('-->')||value.includes('\r'))return;
+ const before=transcript(rows);
+ if(before===value)return rows.slice();
+ const {prefix,suffix}=sharedEdges(before,value);
+ const first=Math.min(prefix,before.length-suffix);
+ const last=Math.max(prefix,before.length-suffix);
+ let start=0;
+ for(const [i,row] of rows.entries()){
+  const end=start+row.text.length;
+  if(first>=start&&last<=end){
+   const text=value.slice(start,value.length-(before.length-end));
+   if(text.split('\n').some(line=>!line.trim()))return;
+   // A wholesale rewrite is not a correction just because the recognizer
+   // returned one long cue. Compare against the original, not just the
+   // preceding keystroke, so incremental changes cannot bypass this guard.
+   const original=entry.rows[i].text;
+   const edges=sharedEdges(original,text);
+   const retained=Math.min(original.length,text.length,edges.prefix+edges.suffix);
+   const size=Math.max(original.length,text.length);
+   if(size>32&&retained*2<size)return;
+   const next=rows.slice();
+   next[i]={...row,text};
+   return transcript(next)===value?next:undefined;
+  }
+  start=end+1;
  }
- const added:Segment[]=[];
- for(const row of next){
-  if(!hasText(row))continue;
-  const id=key(row);
-  if(seen.has(id))continue;
-  seen.add(id);
-  added.push({...row});
- }
- if(!added.length)return;
- if(entry.draft!==undefined){
-  const draft=normalize(entry.draft);
-  entry.draft=draft+(draft&&!draft.endsWith('\n')?'\n':'')+plain(added);
- }
- entry.rows.push(...added);
 }
-
-export function canSubtitle(rows:readonly Segment[]){
- let previous=-1;
- for(const row of rows){
-  if(!hasText(row))continue;
-  const start=Math.round(row.start*1000),end=Math.round(row.end*1000);
-  if(row.start<0||!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<previous||end<=start)return false;
-  previous=start;
- }
- return previous>=0;
-}
-
-function timestamp(seconds:number){
+function timecode(seconds:number){
  const ms=Math.round(seconds*1000);
  const pad=(n:number,width=2)=>String(n).padStart(width,'0');
  return `${pad(Math.floor(ms/3600000))}:${pad(Math.floor(ms/60000)%60)}:${pad(Math.floor(ms/1000)%60)},${pad(ms%1000,3)}`;
 }
-
-// Match complete recognition cues, not individual physical lines. Protect the
-// unchanged suffix first so newly appended windows keep their own timestamps.
-function cueAnchors(groups:string[][],lines:string[]){
- const anchors:(number|undefined)[]=[];
- const matches=(i:number,at:number)=>groups[i].every((line,j)=>lines[at+j]===line);
- let last=groups.length,to=lines.length;
- anchors[last]=to; // Sentinel for any trailing edits.
- while(last>0){
-  const at=to-groups[last-1].length;
-  if(at<0||!matches(last-1,at))break;
-  last--;to=at;anchors[last]=at;
+export function subtitles(rows:Segment[]):string|null{
+ const blocks:string[]=[];let previousStart=-1;
+ for(const row of rows){
+  const body=row.text;
+  if(body.includes('-->')||body.includes('\r')||body.split('\n').some(line=>!line.trim()))return null;
+  if(!Number.isFinite(row.start)||!Number.isFinite(row.end)||row.start<0||row.start<previousStart||Math.round(row.end*1000)<=Math.round(row.start*1000))return null;
+  previousStart=row.start;
+  blocks.push(`${blocks.length+1}\n${timecode(row.start)} --> ${timecode(row.end)}\n${body}`);
  }
- // Also preserve unchanged interior cues between independent edits, even
- // when an insertion and a deletion leave the total line count unchanged.
- const positions=new Map<string,number[]>();
- for(let i=0;i<to;i++){
-  const list=positions.get(lines[i]);
-  if(list)list.push(i);else positions.set(lines[i],[i]);
- }
- let from=0;
- for(let i=0;i<last&&from<to;i++){
-  const group=groups[i];
-  const at=positions.get(group[0])?.find(p=>p>=from&&p+group.length<=to&&matches(i,p));
-  if(at===undefined)continue;
-  anchors[i]=at;from=at+group.length;
- }
- return anchors;
+ return blocks.length?blocks.join('\n\n'):null;
 }
-
-function editedCues(rows:Segment[],draft:string):Segment[]{
- if(draft===plain(rows))return rows;
- const lines=draft.split('\n'),groups=rows.map(row=>row.text.split('\n'));
- const anchors=cueAnchors(groups,lines);
- const cues:Segment[]=[];
- let first=0,from=0;
- for(let i=0;i<=rows.length;i++){
-  const at=anchors[i];
-  if(at===undefined)continue;
-  // Distribute only the gap between unchanged cues. Preserve original line
-  // widths where possible and reserve a line for each remaining interval.
-  const count=Math.min(i-first,at-from);
-  for(let j=0;j<count;j++){
-   const index=first+j,final=j===count-1;
-   const stop=final?at:Math.min(from+groups[index].length,at-(count-j-1));
-   // Merged text spans actual source boundaries; never subdivide by length.
-   cues.push({start:rows[index].start,end:rows[final?i-1:index].end,text:lines.slice(from,stop).join('\n')});
-   from=stop;
-  }
-  if(from<at&&cues.length){
-   // Pure insertion: share the preceding interval. Leading insertions are
-   // included with the first anchor below. Only copied cues are modified.
-   cues[cues.length-1].text+='\n'+lines.slice(from,at).join('\n');
-   from=at;
-  }
-  if(i<rows.length){
-   const stop=at+groups[i].length;
-   cues.push({...rows[i],text:lines.slice(from,stop).join('\n')});
-   first=i+1;from=stop;
-  }
- }
- return cues;
-}
-
-// Preview, clipboard, individual downloads and ZIP entries share this result.
-export function transcript(rows:readonly Segment[],format:TranscriptFormat='txt',draft?:string){
- const text=draft===undefined?plain(rows):normalize(draft);
- if(format==='txt')return text;
- if(!text.trim())return '';
- if(!canSubtitle(rows))throw Error('Real subtitle timing is unavailable.');
- const source=rows.filter(hasText).map(row=>({...row,text:normalize(row.text)}));
- const cues=draft===undefined?source:editedCues(source,text);
- const blocks:string[]=[];
- for(const cue of cues){
-  // Blank lines delimit SRT blocks, but are preserved verbatim in TXT.
-  const body=cue.text.split('\n').filter(line=>line.trim()).join('\n');
-  if(!body)continue;
-  blocks.push(`${blocks.length+1}\n${timestamp(cue.start)} --> ${timestamp(cue.end)}\n${body}\n`);
- }
- return blocks.join('\n');
+// Accept only edits whose visible SRT is exactly reproducible from the real
+// cue boundaries. The editor retains incomplete input separately until fixed.
+export function editSubtitles(rows:Segment[],value:string):Segment[]|undefined{
+ const blocks=value.split('\n\n');let i=0;
+ const next=rows.map(row=>{
+  if(!row.text.trim())return row;
+  const block=blocks[i++];
+  return {...row,text:block?.split('\n').slice(2).join('\n')??''};
+ });
+ return i===blocks.length&&subtitles(next)===value?next:undefined;
 }
 export function save(blob:Blob,name:string){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
-export async function bundle(batch:Batch,items:Entry[],format:TranscriptFormat='txt'){
- await settle(batch,items);
- const {authorized}=await post<{authorized:boolean}>('/api/usage/bundle',{jobs:[batch.id]});
- if(!authorized)throw Error('Studio access is required.');
- const texts=items.map(v=>transcript(v.rows,format,v.draft));
- const {zipSync,strToU8}=await import('fflate');
- const files:Record<string,Uint8Array>={};
- items.forEach((v,i)=>{
-  const name=v.file.name.replace(/\.[^.]*$/,'').replace(/[^\p{L}\p{N} _-]/gu,'_');
-  files[`${i+1}-${name}.${format}`]=strToU8(texts[i]);
- });
- save(new Blob([new Uint8Array(zipSync(files))],{type:'application/zip'}),'edited-transcripts.zip');
-}
+export async function bundle(batch:Batch,items:Entry[]){await settle(batch,items);const {authorized}=await post<{authorized:boolean}>('/api/usage/bundle',{jobs:[batch.id]});if(!authorized)throw Error('Studio access is required.');const {zipSync,strToU8}=await import('fflate');const files:Record<string,Uint8Array>={};items.forEach((v,i)=>{files[`${i+1}-${v.file.name.replace(/\.[^.]*$/,'').replace(/[^\p{L}\p{N} _-]/gu,'_')}.txt`]=strToU8(v.unaligned??transcript(v.edited??v.rows))});save(new Blob([new Uint8Array(zipSync(files))],{type:'application/zip'}),'edited-transcripts.zip')}

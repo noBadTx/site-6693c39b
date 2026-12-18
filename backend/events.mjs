@@ -1,6 +1,6 @@
 const pathPattern = /^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]*$/i;
 const names = new Set(['page_view','task_start','task_complete','export','edit','offer_view','checkout']);
-const choices = {tool:['transcribe'], format:['txt','zip','clipboard'], plan:['free','interview','studio'], period:['monthly','annual']};
+const choices = {tool:['transcribe'], format:['txt','srt','zip','clipboard'], plan:['free','interview','studio'], period:['monthly','annual']};
 const json = (body,status=200) => Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 
 export async function events(req,env) {
