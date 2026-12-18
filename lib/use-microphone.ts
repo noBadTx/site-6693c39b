@@ -4,133 +4,124 @@ import {uiStringsFor} from './ui-strings';
 const ui=uiStringsFor('en');
 type Phase='idle'|'requesting'|'recording'|'finishing';
 type Session={
- stream?:MediaStream;
- recorder?:MediaRecorder;
- timer?:ReturnType<typeof setTimeout>;
- stopping?:boolean;
+ id:number;stream?:MediaStream;recorder?:MediaRecorder;chunks:Blob[];mime?:string;
+ timer?:ReturnType<typeof setTimeout>;ticker?:ReturnType<typeof setInterval>;
+ startedAt?:number;stoppedAt?:number;finalizing?:boolean;
 };
-
-function closeStream(session:Session){
- const stream=session.stream;
- session.stream=undefined;
- stream?.getTracks().forEach(track=>{
-  try{track.stop()}catch{/* Still release the other tracks. */}
- });
+function recordingFailure(session:Session,operation:string,reason:unknown){
+ const error=reason&&typeof reason==='object'?reason as {name?:unknown;message?:unknown}:null;
+ console.error('[desk:recording] '+JSON.stringify({session:session.id,operation,mime:session.mime,name:error?.name?String(error.name):undefined,message:error?.message?String(error.message):typeof reason==='string'?reason:undefined}));
 }
-function clearTimer(session:Session){
- clearTimeout(session.timer);
- session.timer=undefined;
+function stopTimers(session:Session){
+ clearTimeout(session.timer);clearInterval(session.ticker);
+ session.timer=undefined;session.ticker=undefined;
 }
 function release(session:Session){
- clearTimer(session);
- const recorder=session.recorder;
- session.recorder=undefined;
+ stopTimers(session);
+ const recorder=session.recorder;session.recorder=undefined;
  if(recorder){
   recorder.onstop=recorder.onerror=recorder.ondataavailable=null;
-  try{
-   if(!session.stopping&&recorder.state!=='inactive')recorder.stop();
-  }catch{/* A recorder failure must not prevent track cleanup. */}
+  try{if(recorder.state!=='inactive')recorder.stop()}catch(reason){recordingFailure(session,'release',reason)}
  }
- closeStream(session);
+ const stream=session.stream;session.stream=undefined;
+ stream?.getTracks().forEach(track=>track.stop());
+}
+function captureError(error:unknown){
+ const name=error&&typeof error==='object'&&'name' in error?String(error.name):'';
+ if(['NotAllowedError','PermissionDeniedError','SecurityError'].includes(name))return ui.microphoneDenied;
+ if(['NotFoundError','DevicesNotFoundError'].includes(name))return ui.microphoneMissing;
+ return ui.microphoneUnavailable;
 }
 
-export function useMicrophone(onFile:(file:File)=>Promise<void|boolean>,onStatus:(message:string)=>void,maxSeconds:number){
+export function useMicrophone(onFile:(file:File)=>Promise<boolean>,maxSeconds:number){
  const [phase,setPhase]=useState<Phase>('idle');
- const live=useRef<Session|null>(null);
- const mounted=useRef(true);
- useEffect(()=>{
-  mounted.current=true;
-  return()=>{
-   mounted.current=false;
-   const session=live.current;
-   live.current=null;
-   if(session)release(session);
-  };
+ const [elapsed,setElapsed]=useState(0),[error,setError]=useState('');
+ const live=useRef<Session|null>(null),sequence=useRef(0);
+ useEffect(()=>()=>{
+  const session=live.current;live.current=null;
+  if(session){release(session);session.chunks.length=0}
  },[]);
  function end(session:Session,message:string){
   if(live.current!==session)return;
-  live.current=null;
-  release(session);
-  setPhase('idle');onStatus(message);
+  live.current=null;release(session);session.chunks.length=0;
+  setPhase('idle');setError(message);
  }
- function cancel(){
-  const session=live.current;
-  if(session)end(session,'');
- }
- function finishing(session:Session){
-  session.stopping=true;
-  clearTimer(session);
-  setPhase('finishing');onStatus(ui.microphoneFinishing);
- }
- function stop(){
-  const session=live.current;
-  if(!session||session.stopping)return;
+ function stop(session=live.current){
+  if(!session||live.current!==session||session.finalizing)return;
   const recorder=session.recorder;
-  // The existing Desk uses stop to withdraw a pending permission request.
-  if(!recorder){cancel();return}
-  finishing(session);
-  try{
-   // Recover even if the browser never dispatches the final stop event.
-   session.timer=setTimeout(()=>{
-    if(session.recorder===recorder)end(session,ui.microphoneUnavailable);
-   },10000);
-   if(recorder.state!=='inactive')recorder.stop();
-   // Keep the handlers for the final data chunk, not the live microphone.
-   closeStream(session);
-  }catch{end(session,ui.microphoneUnavailable)}
+  if(!recorder){end(session,'');return}
+  if(recorder.state==='inactive'||session.stoppedAt!==undefined)return;
+  session.stoppedAt=performance.now();stopTimers(session);
+  setElapsed(Math.max(0,session.stoppedAt-(session.startedAt??session.stoppedAt))/1000);
+  setPhase('finishing');
+  // stop() queues the final dataavailable before stop. Do not detach these
+  // listeners or construct the File until the recorder's stop event arrives.
+  try{recorder.stop()}catch(reason){recordingFailure(session,'stop',reason);end(session,ui.microphoneUnavailable)}
  }
  async function start(){
-  if(!mounted.current||live.current)return;
-  if(typeof navigator==='undefined'||!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
-   onStatus(ui.microphoneUnavailable);return;
+  if(live.current)return;
+  setError('');
+  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
+   setError(ui.microphoneUnavailable);return;
   }
-  const session:Session={};
-  live.current=session;
-  setPhase('requesting');onStatus(ui.microphoneRequesting);
+  const session:Session={id:++sequence.current,chunks:[]};live.current=session;setPhase('requesting');
   try{
    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(live.current!==session){stream.getTracks().forEach(track=>track.stop());return}
    session.stream=stream;
-   if(live.current!==session){closeStream(session);return}
-   const tracks=stream.getAudioTracks?.()??stream.getTracks();
-   if(!tracks.some(track=>track.readyState!=='ended')){end(session,ui.microphoneUnavailable);return}
    const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'].find(type=>MediaRecorder.isTypeSupported?.(type));
    const recorder=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),audioBitsPerSecond:64000});
-   session.recorder=recorder;
-   const ownsRecorder=()=>live.current===session&&session.recorder===recorder;
-   const chunks:Blob[]=[];
-   recorder.ondataavailable=({data})=>{if(ownsRecorder()&&data?.size)chunks.push(data)};
-   recorder.onerror=()=>{if(ownsRecorder())end(session,ui.microphoneUnavailable)};
-   const started=performance.now();
+   session.recorder=recorder;session.mime=recorder.mimeType||mimeType;
+   recorder.ondataavailable=({data})=>{
+    if(live.current!==session||session.recorder!==recorder||session.finalizing||!data.size)return;
+    // The recorder can refine its actual container/codec after start().
+    // Capture it before stop resets browser-specific recorder properties.
+    if(!session.chunks.length||!session.chunks.some(chunk=>chunk.type))session.mime=data.type||recorder.mimeType||session.mime;
+    session.chunks.push(data);
+   };
+   recorder.onerror=event=>{
+    if(live.current!==session||session.recorder!==recorder)return;
+    recordingFailure(session,'recorder',(event as Event & {error?:DOMException}).error??'MediaRecorder error');
+    end(session,ui.microphoneUnavailable);
+   };
    recorder.onstop=async()=>{
-    if(!ownsRecorder())return;
-    if(!session.stopping)finishing(session);
-    // Retire this recorder before any await so duplicate events cannot commit twice.
+    if(live.current!==session||session.recorder!==recorder||session.finalizing)return;
+    session.finalizing=true;
+    const stopped=session.stoppedAt??performance.now();
+    const elapsedMs=Math.max(0,stopped-(session.startedAt??stopped));
+    const chunks=session.chunks.splice(0);
+    const type=chunks.find(chunk=>chunk.type)?.type||session.mime||recorder.mimeType||mimeType||'';
     release(session);
+    setElapsed(elapsedMs/1000);setPhase('finishing');
+    if(!chunks.length){end(session,ui.microphoneEmpty);return}
     try{
-     const elapsed=performance.now()-started;
-     if(!chunks.length){end(session,ui.microphoneEmpty);return}
-     const type=recorder.mimeType||chunks[0].type;
-     const ext=type.includes('mp4')?'m4a':type.includes('ogg')?'ogg':'webm';
-     let blob=new Blob(chunks,{type});
-     if(ext==='webm'){
-      const {fixWebmDuration}=await import('@fix-webm-duration/fix');
-      if(live.current!==session)return;
-      blob=await fixWebmDuration(blob,elapsed,{logger:false});
-     }
+     const container=type.split(';')[0].toLowerCase();
+     const ext=container.includes('mp4')?'m4a':container.includes('ogg')?'ogg':container.includes('wav')?'wav':container.includes('webm')?'webm':'audio';
+     // The complete sequence of MediaRecorder chunks is one container, not
+     // individually playable files. Never rewrite its EBML duration using
+     // the wall clock: start/stop timing is not the encoded packet timeline.
+     // select() validates these exact bytes and supplies decoded duration
+     // when a live-style WebM header has no finite native duration.
+     const file=new File(chunks,`${ui.microphoneFile}.${ext}`,{type});
      if(live.current!==session)return;
-     if(!blob.size){end(session,ui.microphoneEmpty);return}
-     const accepted=await onFile(new File([blob],`${ui.microphoneFile}.${ext}`,{type}));
-     end(session,accepted===false?'':ui.microphoneReady);
-    }catch{end(session,ui.microphoneUnavailable)}
+     const accepted=await onFile(file);
+     if(live.current===session)end(session,accepted?'':ui.invalidRecording);
+    }catch(reason){if(live.current===session){recordingFailure(session,'finalize',reason);end(session,ui.invalidRecording)}}
    };
    recorder.start(1000);
-   if(!ownsRecorder()||session.stopping)return;
-   session.timer=setTimeout(()=>{if(ownsRecorder())stop()},Math.max(1,maxSeconds-1)*1000);
-   setPhase('recording');onStatus(ui.microphoneRecording);
-  }catch(error){
-   const name=error&&typeof error==='object'&&'name' in error?String(error.name):'';
-   end(session,['NotAllowedError','PermissionDeniedError','SecurityError'].includes(name)?ui.microphoneDenied:ui.microphoneUnavailable);
+   if(live.current!==session||session.recorder!==recorder)return;
+   session.startedAt=performance.now();setElapsed(0);setPhase('recording');
+   session.ticker=setInterval(()=>{
+    if(live.current===session&&session.startedAt!==undefined&&session.stoppedAt===undefined&&!session.finalizing){
+     setElapsed(Math.max(0,performance.now()-session.startedAt)/1000);
+    }
+   },250);
+   session.timer=setTimeout(()=>stop(session),Math.max(1,maxSeconds-1)*1000);
+  }catch(reason){
+   if(live.current!==session)return;
+   if(session.stream)recordingFailure(session,'start',reason);
+   end(session,captureError(reason));
   }
  }
- return {phase,start,stop,cancel};
+ return {phase,elapsed,error,clearError:()=>setError(''),start,stop};
 }
