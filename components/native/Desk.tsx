@@ -309,7 +309,7 @@ export default function Desk(){
    <div className="source-choice" role="tablist" aria-label={ui.audioSource}>
     {sources.map(option=><label key={option}>
      <input hidden type="radio" name="audio-source" value={option} checked={source===option} disabled={locked} onChange={()=>changeSource(option)}/>
-     <span ref={node=>{tabs.current[option]=node}} id={`source-${option}`} role="tab" aria-controls="recording-input" aria-selected={source===option} aria-disabled={locked} tabIndex={!locked&&source===option?0:-1} onKeyDown={e=>tabKey(e,option)} onClick={e=>{e.preventDefault();changeSource(option)}}>{option==='file'?ui.audioFile:ui.microphone}</span>
+     <span ref={node=>{tabs.current[option]=node}} id={`source-${option}`} role="tab" aria-controls="recording-input" aria-selected={source===option} aria-disabled={locked} tabIndex={!locked&&source===option?0:-1} onKeyDown={e=>tabKey(e,option)} onClick={e=>{e.preventDefault();changeSource(option)}}><Mark name={option==='file'?'file':'mic'}/>{option==='file'?ui.audioFile:ui.microphone}</span>
     </label>)}
    </div>
    <div className="desk-input" id="recording-input" role="tabpanel" aria-labelledby={`source-${source}`} data-source={source} onClick={e=>{
