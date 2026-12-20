@@ -49,7 +49,7 @@ workers_dev = true
 [env.production.assets]
 directory = "dist"
 binding = "ASSETS"
-run_worker_first = true
+run_worker_first = ["/*", "!/__shipsite/media/*"]
 not_found_handling = "404-page"
 
 [env.production.observability]
