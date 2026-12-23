@@ -1,4 +1,14 @@
 import {api} from "./backend/api.mjs";
+import {PRODUCTION_ANALYTICS_SCRIPT_HOSTS} from "./scripts/csp-script-hosts.mjs";
+
+// Collection is separate from script execution. Keep the existing local
+// media/API and configured beacon destinations when enforcing the manifest.
+const productionAnalyticsConnections = [
+  "'self'", "blob:",
+  "https://plausible.shipsolo.io", "https://cloudflareinsights.com",
+  "https://www.google-analytics.com", "https://region1.google-analytics.com",
+  "https://www.clarity.ms", "https://c.clarity.ms",
+];
 // CSP script-src (CSP_SCRIPT_SRC wrangler var):
 //   unset / anything else -> no script-src of either kind (the default). The
 //                            enforced header still carries base-uri,
@@ -146,9 +156,13 @@ export default {
       const routeKey = response.status === 404 ? "/404" : cspRouteKey(new URL(request.url).pathname);
       const hashes = manifest?.routes?.[routeKey];
       if (Array.isArray(hashes)) {
-        const hosts = Array.isArray(manifest.hosts) ? manifest.hosts : [];
+        const production = env.SHIPSITE_ENVIRONMENT === 'production' && url.origin === 'https://audio2text.co';
+        const hosts = (Array.isArray(manifest.hosts) ? manifest.hosts : [])
+          .filter(host => production || !PRODUCTION_ANALYTICS_SCRIPT_HOSTS.includes(host));
         const scriptSrc = ["script-src 'self' 'wasm-unsafe-eval' blob:", ...hosts, ...hashes.map((hash) => `'${hash}'`)].join(" ");
-        headers.set("Content-Security-Policy", `${headers.get("Content-Security-Policy")}; ${scriptSrc}; worker-src 'self' blob:`);
+        const connections = production && hosts.some(host => PRODUCTION_ANALYTICS_SCRIPT_HOSTS.includes(host))
+          ? `; connect-src ${productionAnalyticsConnections.join(' ')}` : '';
+        headers.set("Content-Security-Policy", `${headers.get("Content-Security-Policy")}; ${scriptSrc}; worker-src 'self' blob:${connections}`);
       } else if (manifest) {
         console.warn(`csp-route-unmapped:${routeKey} — withholding script-src (fail-open)`);
       }

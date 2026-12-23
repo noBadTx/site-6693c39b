@@ -30,46 +30,48 @@ export const SANCTIONED_SCRIPT_URL_PREFIXES = Object.freeze([
   "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js",
 ]);
 
-// Host-level widening for the CSP script-src allowlist only. The QA gate
-// stays strict (exact prefixes above); CSP runs in report-only observation
-// where a false block would cost analytics/ads revenue, so the analytics and
-// advertising families are allowed wholesale: gtag chains into
-// google-analytics.com, and AdSense fans out across the googlesyndication /
-// doubleclick / adtrafficquality domain families at Google's discretion.
-// When in doubt a host goes ON this list — data reporting must never be
-// impaired by CSP.
+// The QA URL prefixes remain exact. The corresponding analytics script
+// origins are production-only; collection endpoints are not script sources.
+export const PRODUCTION_ANALYTICS_SCRIPT_HOSTS = Object.freeze([
+  "https://www.googletagmanager.com",
+  "https://www.clarity.ms",
+  "https://scripts.clarity.ms",
+]);
+
+// Preserve the pre-existing unrelated advertising and beacon sources.
 export const CSP_EXTRA_SCRIPT_HOSTS = Object.freeze([
-  "https://*.google-analytics.com",
-  "https://www.google-analytics.com",
-  "https://*.googletagmanager.com",
   "https://*.googlesyndication.com",
   "https://*.doubleclick.net",
   "https://www.googleadservices.com",
   "https://adservice.google.com",
   "https://*.adtrafficquality.google",
   "https://fundingchoicesmessages.google.com",
-  "https://*.clarity.ms",
   // Cloudflare Web Analytics' beacon (the owner's analyticsTags.cloudflare).
   "https://static.cloudflareinsights.com",
 ]);
 
 /**
- * The script-src host allowlist for one generated site: the origins of every
- * sanctioned URL prefix, the wide analytics/ads family, plus the origin of
- * any owner-configured rotating-domain ad zone loader (Adsterra/Monetag)
- * found in the site config. Deterministic (sorted, deduplicated) so the
- * emitted csp.json is byte-stable across rebuilds of the same inputs.
- * @param {{ ads?: { scriptUrl?: string } | null, analyticsTags?: { plausible?: { src?: string } | null } | null } | null | undefined} siteConfig
+ * Deterministic script origins for the static export. Production-only
+ * analytics sources are excluded from preview manifests, including builds
+ * with no explicit environment. The Worker checks the serving origin too.
+ * @param {{ ads?: { scriptUrl?: string } | null, analyticsTags?: { ga4?: string, clarity?: string, plausible?: { src?: string } | null } | null } | null | undefined} siteConfig
+ * @param {boolean} [production]
  * @returns {string[]}
  */
-export function cspScriptSrcHosts(siteConfig) {
+export function cspScriptSrcHosts(siteConfig, production = process.env.NEXT_PUBLIC_BUILD_ENV === 'production') {
   const hosts = new Set(CSP_EXTRA_SCRIPT_HOSTS);
   for (const prefix of SANCTIONED_SCRIPT_URL_PREFIXES) {
     try {
-      hosts.add(new URL(prefix).origin);
+      const origin = new URL(prefix).origin;
+      if (!PRODUCTION_ANALYTICS_SCRIPT_HOSTS.includes(origin)) hosts.add(origin);
     } catch {
       // A malformed prefix must never break manifest generation.
     }
+  }
+  if (production && siteConfig?.analyticsTags?.ga4) hosts.add('https://www.googletagmanager.com');
+  if (production && siteConfig?.analyticsTags?.clarity) {
+    hosts.add('https://www.clarity.ms');
+    hosts.add('https://scripts.clarity.ms');
   }
   // The platform's self-hosted Plausible the build points the site at.
   const plausibleSrc = siteConfig?.analyticsTags?.plausible?.src;
