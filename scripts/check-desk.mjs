@@ -15,7 +15,10 @@ assert.equal(home.h1, 'Audio to Text');
 assert.match(JSON.stringify(home), /Choose the language spoken in your audio\. This tool transcribes speech in its original language; it does not translate\./);
 assert.doesNotMatch(JSON.stringify(home), /timestamped segment|select a timestamp|edit the segment|Record with microphone/i);
 for (const id of ['recording','review','overlapping-speech','interview-notes','save','return']) assert.ok(home.sections.some(section => section.id === id), `Missing article section: ${id}`);
-assert.deepEqual(JSON.parse(read('lib/site-config.json')).analyticsTags, {ga4:'G-QVCNERXR5G',cloudflare:'bab3f26d20534e908674ccaa22cf8248',plausible:{src:'https://plausible.shipsolo.io/js/script.js',domain:'audio2text.co'}});
+const analyticsConfig = JSON.parse(read('lib/site-config.json'));
+assert.deepEqual(analyticsConfig.analyticsTags, {ga4:'G-QVCNERXR5G',clarity:'zxbevjyizc',cloudflare:'bab3f26d20534e908674ccaa22cf8248',plausible:{src:'https://plausible.shipsolo.io/js/script.js',domain:'audio2text.co'}});
+assert.ok(analyticsConfig.routes.some(route => route.path === '/' && route.contentKey === 'home'));
+assert.doesNotMatch(read('components/AnalyticsTags.tsx'), /gtm\.js|gtm\.start|GTM-|site_settings/);
 // Optional private handoff verification. Read an acceptance array on stdin;
 // never write the original design to a repository or static output directory.
 if (process.argv.includes('--v4-stdin')) {
@@ -110,13 +113,13 @@ const context = createContext({
   },
   h, Fragment: 'fragment',
 });
-function load(path, imports = {}) {
+function load(path, imports = {}, sandbox = context) {
   const source = ts.transpileModule(read(path), {fileName: path, compilerOptions: {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS,
     jsx: ts.JsxEmit.React, jsxFactory: 'h', jsxFragmentFactory: 'Fragment',
   }}).outputText;
   const exports = {};
-  compileFunction(source, ['require', 'exports'], {filename: path, parsingContext: context})(name => {
+  compileFunction(source, ['require', 'exports'], {filename: path, parsingContext: sandbox})(name => {
     assert.ok(Object.hasOwn(imports, name), `Unexpected dependency in offline Desk check: ${name}`);
     return imports[name];
   }, exports);
@@ -765,6 +768,120 @@ const staleStop=finalCapture.device.onstop;
 for (const slot of slots) slot?.current?.cleanup?.();
 assert.equal(finalCapture.stream.track.readyState,'ended');assert.equal(intervals.size,0);
 await staleStop();assert.equal(finalCapture.device.ondataavailable,null);
+
+// Exercise the actual shared loader and measurement permissions in separate
+// browser-like contexts. These are offline contracts, not vendor network QA.
+function analyticsPage({build = 'production', origin = 'https://audio2text.co', consent, nav = {}, existing = [], dataLayer = [], gtag, mode = 'aggregate'} = {}) {
+  const scripts = existing.map(src => ({src}));
+  const inserted = [], cleanups = [], requests = [];
+  const w = Object.assign(new EventTarget(), {
+    location: new URL('/', origin), navigator: nav, __shipsiteConsent: consent, dataLayer, gtag,
+  });
+  const document = {
+    scripts, getElementById() { return null; },
+    createElement(name) {
+      assert.equal(name, 'script');
+      return {setAttribute(key, value) { this[key] = value; }};
+    },
+    head: {appendChild(script) { scripts.push(script); inserted.push(script); }},
+  };
+  const fetch = async url => { requests.push(String(url)); throw Error('Settings unavailable'); };
+  const sandbox = createContext({window: w, document, navigator: nav, URL, URLSearchParams, fetch,
+    process: {env: {NEXT_PUBLIC_BUILD_ENV: build}}});
+  const measurement = load('lib/shipsite-events.ts', {
+    './shipsite-funnel': {eventAliases: {}},
+    './shipsite-measure-mode': {__esModule: true, default: mode},
+  }, sandbox);
+  const config = {...analyticsConfig, runtimePrivacy: {analytics: mode, requiresConsent: mode === 'session'}};
+  const component = load('components/AnalyticsTags.tsx', {
+    react: {useEffect(effect) { cleanups.push(effect()); }},
+    '../lib/site-config.json': {__esModule: true, default: config},
+    '../lib/shipsite-events': measurement,
+  }, sandbox);
+  const mount = () => component.AnalyticsTags();
+  const unmount = () => { for (const cleanup of cleanups.splice(0)) cleanup?.(); };
+  mount();
+  return {w, scripts, inserted, requests, mount, unmount,
+    configs: () => w.dataLayer.filter(args => args?.[0] === 'config' && args[1] === 'G-QVCNERXR5G').length};
+}
+const gaScript = 'https://www.googletagmanager.com/gtag/js?id=G-QVCNERXR5G';
+const clarityScript = 'https://www.clarity.ms/tag/zxbevjyizc';
+const originalScripts = ['https://static.cloudflareinsights.com/beacon.min.js', 'https://plausible.shipsolo.io/js/script.js'];
+const analytics = analyticsPage();
+assert.deepEqual(analytics.inserted.map(script => script.src), [gaScript, clarityScript, ...originalScripts]);
+assert.ok(analytics.inserted.every(script => script.async === true));
+assert.equal(analytics.configs(), 1);
+assert.equal(analytics.requests.length, 0, 'Static initialization must not depend on any settings request');
+analytics.unmount();
+await new Promise(resolve => setImmediate(resolve));
+analytics.mount();
+analytics.mount();
+assert.equal(analytics.configs(), 1, 'Late remount cannot configure GA again');
+assert.equal(analytics.inserted.length, 4);
+assert.equal(analytics.requests.length, 0);
+analytics.unmount();
+const queuedConfig = analyticsPage({dataLayer: [['js', new Date()], ['config', 'G-QVCNERXR5G']]});
+assert.equal(queuedConfig.configs(), 1);
+assert.equal(queuedConfig.inserted.filter(script => script.src === gaScript).length, 1);
+const existingGtag = () => assert.fail('An existing configured tag must not be initialized again');
+const installed = analyticsPage({existing: [gaScript + '&l=dataLayer', clarityScript + '?v=1', ...originalScripts], gtag: existingGtag});
+assert.equal(installed.w.gtag, existingGtag);
+assert.equal(installed.inserted.length, 0);
+const partial = analyticsPage({existing: [gaScript], dataLayer: [['config', 'G-QVCNERXR5G']]});
+assert.equal(partial.configs(), 1);
+assert.deepEqual(partial.inserted.map(script => script.src), [clarityScript, ...originalScripts]);
+for (const options of [{build: 'preview'}, {build: 'development'}, {origin: 'https://audio2text.co.example.org'},
+  {origin: 'https://example.workers.dev'}, {consent: false}, {nav: {doNotTrack: '1'}},
+  {nav: {globalPrivacyControl: true}}, {mode: 'none'}, {mode: 'session'}]) {
+  const page = analyticsPage(options);
+  assert.equal(page.inserted.length, 0, JSON.stringify(options));
+  assert.equal(page.configs(), 0);
+  page.unmount();
+}
+const delayedConsent = analyticsPage({consent: false});
+delayedConsent.w.dispatchEvent(new CustomEvent('shipsite:analytics-consent', {detail: false}));
+assert.equal(delayedConsent.inserted.length, 0);
+delayedConsent.w.__shipsiteConsent = true;
+delayedConsent.w.dispatchEvent(new CustomEvent('shipsite:analytics-consent', {detail: true}));
+delayedConsent.w.dispatchEvent(new CustomEvent('shipsite:analytics-consent', {detail: true}));
+assert.equal(delayedConsent.configs(), 1);
+assert.equal(delayedConsent.inserted.length, 4);
+delayedConsent.unmount();
+
+// Evaluate both generated host sets and the actual Worker's response policy,
+// including a production artifact served on a non-production origin.
+const {cspScriptSrcHosts} = await import('./csp-script-hosts.mjs');
+const {default: cspWorker} = await import('../worker.mjs');
+const previewHosts = cspScriptSrcHosts(analyticsConfig, false);
+const productionHosts = cspScriptSrcHosts(analyticsConfig, true);
+const analyticsHosts = ['https://www.googletagmanager.com', 'https://www.clarity.ms', 'https://scripts.clarity.ms'];
+assert.deepEqual(productionHosts.filter(host => !previewHosts.includes(host)).sort(), [...analyticsHosts].sort());
+assert.ok(productionHosts.every(host => !/\*\.(?:googletagmanager\.com|google-analytics\.com|clarity\.ms)/.test(host)));
+async function policyFor(environment, origin, hosts, enforce = true) {
+  const env = {SHIPSITE_ENVIRONMENT: environment, CSP_SCRIPT_SRC: enforce ? 'enforce' : '', ASSETS: {
+    async fetch(request) {
+      if (request instanceof URL) return Response.json({hosts, routes: {'/': ['sha256-test']}});
+      return new Response('<html></html>', {headers: {'Content-Type': 'text/html'}});
+    },
+  }};
+  const result = await cspWorker.fetch(new Request(origin + '/'), env);
+  return result.headers.get('Content-Security-Policy');
+}
+const productionCsp = await policyFor('production', 'https://audio2text.co', productionHosts);
+const directive = (policy, name) => policy.split(';').map(part => part.trim()).find(part => part.startsWith(name + ' '))?.split(/\s+/).slice(1) ?? [];
+for (const host of analyticsHosts) assert.ok(directive(productionCsp, 'script-src').includes(host));
+assert.deepEqual(directive(productionCsp, 'connect-src'), ["'self'", 'blob:', 'https://plausible.shipsolo.io', 'https://cloudflareinsights.com',
+  'https://www.google-analytics.com', 'https://region1.google-analytics.com', 'https://www.clarity.ms', 'https://c.clarity.ms']);
+assert.ok(directive(productionCsp, 'script-src').includes("'sha256-test'"));
+assert.match(productionCsp, /object-src 'none'/);
+for (const [environment, origin, hosts] of [['preview', 'https://example.workers.dev', previewHosts],
+  ['preview', 'https://audio2text.co', productionHosts], ['production', 'https://example.workers.dev', productionHosts]]) {
+  const policy = await policyFor(environment, origin, hosts);
+  for (const host of analyticsHosts) assert.ok(!directive(policy, 'script-src').includes(host));
+  assert.equal(directive(policy, 'connect-src').length, 0);
+}
+const defaultCsp = await policyFor('production', 'https://audio2text.co', productionHosts, false);
+assert.equal(directive(defaultCsp, 'script-src').length, 0, 'Preserve the existing enforcement switch');
 
 if (process.argv.includes('--media')) {
   await import('./check-desk-media.mjs');
